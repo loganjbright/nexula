@@ -42,3 +42,10 @@ The prototype was tuned on three r128. To keep it looking identical:
 ## Content review
 
 Every description and "Did you know?" fact in `src/content/parts.ts` needs expert review before public launch.
+
+## Before public launch (deferred — rough MVP for now)
+
+- [ ] Custom SMTP in Supabase (built-in email only reaches team members, a few per hour).
+- [ ] Review the consent wording in `src/account.ts` (`CONSENT_TEXT`) against what's actually sent.
+- [ ] Finish `privacy.html`: real contact email, review, remove the draft notice.
+- [ ] Expert review of every fact in `src/content/parts.ts`.
