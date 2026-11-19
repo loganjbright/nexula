@@ -9,11 +9,23 @@ npm run dev      # http://localhost:5173
 npm run build    # type-check + production build to dist/
 ```
 
+## Supabase (accounts + progress)
+
+- Env vars: copy `.env.example` to `.env.local`. Only the project URL and the publishable (anon) key go in `VITE_` variables.
+- Schema: `supabase/migrations/20261119000000_progress.sql` (run in the Supabase SQL Editor). Tables `profiles`, `answers`,
+  `lesson_progress`, all with row-level security so users only see their own rows.
+- Progress is local-first (`src/progress.ts`): every answer is logged in localStorage, then synced once signed in.
+- Sign-in (`src/account.ts`): passwordless email. The email carries a magic link and a code; the code lets people
+  in TikTok/Instagram in-app browsers finish signing in where their progress is.
+- Sign-up records newsletter consent (wording in `CONSENT_TEXT`) in `profiles` via a database trigger.
+
 ## Layout
 
 - `src/content/parts.ts` – all learning content (parts, levels, quiz topics, animation captions). Pure data.
 - `src/lib/util.ts` – seeded RNG, easing, geometry helpers.
 - `src/main.ts` – scene construction, picking, explore/quiz UI, animations, render loop.
+- `src/progress.ts`, `src/account.ts`, `src/lib/supabase.ts` – progress tracking, sync and sign-in.
+- `privacy.html` – privacy policy (draft; needs review and a contact email).
 - `src/styles.css` – UI styles.
 - `prototype/nexula.html` – the original single-file prototype (r128), kept as the reference.
 

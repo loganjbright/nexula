@@ -1,6 +1,14 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  // three.js is ~600 kB minified (~165 kB gzipped); that's expected for this app.
-  build: { chunkSizeWarningLimit: 800 },
+  build: {
+    // three.js is ~600 kB minified (~165 kB gzipped); that's expected for this app.
+    chunkSizeWarningLimit: 800,
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        privacy: 'privacy.html',
+      },
+    },
+  },
 });

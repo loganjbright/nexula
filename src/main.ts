@@ -15,6 +15,8 @@ import {
   type PartContent, type PartId, type Level, type ScopeId,
 } from './content/parts';
 import { rng, shuffle, EASE, taperTube, subCurve, roundedProfile, capsule } from './lib/util';
+import { recordAnswer, saveRoundState, finishRound, getTopic, getResumable, onProgressChange, uuid, sync, type RoundState } from './progress';
+import { initAccount, saveCardHtml, accountLineHtml, handleAccountClick, handleAccountInput, handleAccountSubmit, accountFormActive, account } from './account';
 
 // The prototype was tuned on r128, which had no colour management and "legacy" light units.
 // Keep colours and lighting looking the same: no sRGB conversion, light intensities × π.
@@ -450,6 +452,7 @@ type QType = 'name' | 'find';
 interface QuizQ { target: PartId; lv: Level; type: QType }
 interface Quiz {
   scope: ScopeId; qs: QuizQ[]; i: number; score: number; missed: PartId[];
+  roundId: string; best: number | null;
   target: PartId; type: QType; answered: boolean; picked: PartId | null; correct: boolean | null; opts: PartId[];
 }
 const state = {
@@ -580,8 +583,21 @@ function scopeCount(sc: ScopeId) { return scopeQs(sc).length; }
 function startQuiz(sc: ScopeId) {
   let f = 0;
   const qs: QuizQ[] = scopeQs(sc).map(q => { let type: QType = (f++ % 2) ? 'find' : 'name'; if (P[q.target].nofind) type = 'name'; return { ...q, type }; });
-  state.quiz = { scope: sc, qs, i: 0, score: 0, missed: [], target: qs[0].target, type: qs[0].type, answered: false, picked: null, correct: null, opts: [] };
+  state.quiz = { scope: sc, qs, i: 0, score: 0, missed: [], roundId: uuid(), best: null, target: qs[0].target, type: qs[0].type, answered: false, picked: null, correct: null, opts: [] };
   loadQ();
+}
+/** Pick up an unfinished round saved in progress (this device or synced from another). */
+function resumeQuiz(sc: ScopeId) {
+  const st = getTopic(sc)?.state;
+  const valid = st && st.i > 0 && st.i < st.qs.length && st.qs.every(x => x.target in P && (x.type === 'name' || x.type === 'find'));
+  if (!st || !valid) return startQuiz(sc);
+  const qs = st.qs as QuizQ[], cur = qs[st.i];
+  state.quiz = { scope: sc, qs, i: st.i, score: st.score, missed: st.missed.filter(x => x in P) as PartId[], roundId: st.round_id, best: null,
+    target: cur.target, type: cur.type, answered: false, picked: null, correct: null, opts: [] };
+  loadQ();
+}
+function roundSnapshot(q: Quiz, nextI: number): RoundState {
+  return { round_id: q.roundId, scope: q.scope, qs: q.qs, i: nextI, score: q.score, missed: q.missed.slice() };
 }
 function loadQ() {
   const q = state.quiz!, cur = q.qs[q.i];
@@ -596,27 +612,31 @@ function answer(pid: PartId) {
   if ((ACCEPT[q.target] || []).includes(pid)) pid = q.target;
   q.answered = true; q.picked = pid; q.correct = pid === q.target;
   if (q.correct) q.score++; else q.missed.push(q.target);
+  recordAnswer({ round_id: q.roundId, topic: q.scope, part_id: q.target, question_type: q.type, picked: pid, correct: q.correct });
+  // Save the round as soon as the last answer is in, so leaving before "See results" still counts.
+  if (q.i === q.qs.length - 1) q.best = finishRound(q.scope, q.score, q.qs.length, q.missed);
+  else saveRoundState(q.scope, roundSnapshot(q, q.i + 1));
   if (q.type === 'find') focusPart(q.target);
   render();
-}
-function bestScore(sc: ScopeId, s: number) {
-  let b = 0; const k = 'nexula_best_' + sc;
-  try { b = +(localStorage.getItem(k) || 0) || 0; if (s > b) { localStorage.setItem(k, String(s)); b = s; } } catch { b = Math.max(b, s); }
-  return b;
 }
 function nameLower(id: PartId) { return P[id].name.replace(/^./, c => c.toLowerCase()).replace('ranvier', 'Ranvier').replace('golgi', 'Golgi').replace('nissl', 'Nissl'); }
 function renderQuiz() {
   const q = state.quiz;
   if (!q) {
+    const resume = getResumable().filter(r => r.scope in SCOPES).map(r =>
+      `<button class="card resume" data-resume="${r.scope}"><span class="kicker">Continue where you left off</span><b>${SCOPES[r.scope as ScopeId].name}</b><span>Question ${r.i + 1} of ${r.qs.length} · Score ${r.score}</span></button>`).join('');
     panel.innerHTML = `<h2>Quiz yourself</h2><p class="lead">Pick a topic. You’ll get a mix of “what’s this?” and “find it” questions.</p>
-    <div class="scopes">${(Object.entries(SCOPES) as [ScopeId, { name: string; sub: string }][]).map(([k, v]) => `<button class="card" data-scope="${k}"><span class="kicker">${scopeCount(k)} questions</span><b>${v.name}</b><span>${v.sub}</span></button>`).join('')}</div>`;
+    ${resume}
+    <div class="scopes">${(Object.entries(SCOPES) as [ScopeId, { name: string; sub: string }][]).map(([k, v]) => `<button class="card" data-scope="${k}"><span class="kicker">${scopeCount(k)} questions${topicStats(k)}</span><b>${v.name}</b><span>${v.sub}</span>${lastMissedLine(k)}</button>`).join('')}</div>
+    ${accountLineHtml()}`;
     panel.scrollTop = 0; return;
   }
   const n = q.qs.length;
   if (q.i >= n) {
-    const s = q.score, b = bestScore(q.scope, s);
+    const s = q.score, b = q.best ?? getTopic(q.scope)?.best_score ?? s;
     const msg = s === n ? 'Perfect score. You know this inside out.' : s >= n - 2 ? 'Solid. Just a couple to brush up on.' : s >= n / 2 ? 'Getting there. Review the ones you missed and go again.' : 'Good start. Have a look around Explore mode, then try again.';
     panel.innerHTML = `<div class="kicker">${SCOPES[q.scope].name} · round complete</div><div class="big">${s} / ${n}</div><p>${msg}</p>
+     ${saveCardHtml()}
      ${q.missed.length ? `<div class="label">Review</div><div class="chips">${q.missed.map(id => `<button class="chip" data-review="${id}"><i style="background:${P[id].color}"></i>${P[id].name}</button>`).join('')}</div>` : ''}
      <div class="row" style="margin-top:18px"><button class="btn ghost" data-topics>Change topic</button><button class="btn ghost" data-mode="explore">Explore</button></div>
      <button class="btn primary" data-again>Play again</button><p class="hint">Best score: ${b} / ${n}</p>`;
@@ -637,11 +657,33 @@ function renderQuiz() {
   }
   panel.innerHTML = h; panel.scrollTop = 0;
 }
+function topicStats(sc: ScopeId): string {
+  const t = getTopic(sc); if (!t) return '';
+  if (t.last_score != null && t.question_count) return ` · Last ${t.last_score}/${t.question_count} · Best ${t.best_score}/${t.question_count}`;
+  return t.best_score ? ` · Best ${t.best_score}` : '';
+}
+function lastMissedLine(sc: ScopeId): string {
+  const t = getTopic(sc); if (!t || t.last_score == null) return '';
+  const missed = t.last_missed.filter(x => x in P) as PartId[];
+  if (!missed.length) return `<span class="prog ok">All correct last time</span>`;
+  const names = missed.slice(0, 3).map(id => P[id].name).join(', ') + (missed.length > 3 ? ` +${missed.length - 3} more` : '');
+  return `<span class="prog">Missed last time: ${names}</span>`;
+}
 function render() { if (state.mode === 'explore') renderExplore(); else renderQuiz(); }
+/** Re-render for account/progress changes, but only on screens that show them and never under someone typing. */
+function refreshQuizPanel() {
+  const q = state.quiz;
+  if (state.mode !== 'quiz' || (q && q.i < q.qs.length) || accountFormActive()) return;
+  const top = panel.scrollTop; renderQuiz(); panel.scrollTop = top;
+}
+initAccount(refreshQuizPanel);
+onProgressChange(refreshQuizPanel);
+window.addEventListener('online', () => { void sync(); });
 
 /* ---------- panel / mode events ---------- */
 panel.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest('button'); if (!b) return; const d = b.dataset;
+  if (d.acct) { handleAccountClick(d.acct); return; }
   if (d.p) select(d.p as PartId);
   else if (d.nav) {
     if (d.nav === 'all') deselect();
@@ -654,6 +696,7 @@ panel.addEventListener('click', e => {
   else if ('addsyn' in d) addSynapse();
   else if ('syn' in d) enterSynapse();
   else if (d.scope) startQuiz(d.scope as ScopeId);
+  else if (d.resume) resumeQuiz(d.resume as ScopeId);
   else if ('topics' in d) { state.quiz = null; state.level = 1; goOverview(); render(); }
   else if (d.a) answer(d.a as PartId);
   else if ('next' in d) { const q = state.quiz!; q.i++; if (q.i < q.qs.length) loadQ(); else { state.level = 1; goOverview(); render(); } }
@@ -661,6 +704,9 @@ panel.addEventListener('click', e => {
   else if (d.mode) setMode(d.mode as 'explore' | 'quiz');
   else if (d.review) { setMode('explore'); select(d.review as PartId); }
 });
+panel.addEventListener('input', e => { if (e.target instanceof HTMLInputElement) handleAccountInput(e.target); });
+panel.addEventListener('change', e => { if (e.target instanceof HTMLInputElement) handleAccountInput(e.target); });
+panel.addEventListener('submit', e => { if (e.target instanceof HTMLFormElement && handleAccountSubmit(e.target)) e.preventDefault(); });
 const mE = $('mExplore'), mQ = $('mQuiz');
 mE.onclick = () => setMode('explore'); mQ.onclick = () => setMode('quiz');
 function stopAllFire() { stopFire(); stopSynFire(); }
@@ -856,4 +902,4 @@ resize(); snapOverview(); render(); loop();
 const ld = $('loading'); setTimeout(() => { ld.style.opacity = '0'; setTimeout(() => ld.remove(), 700); }, 150);
 
 // Debug / test hook (same as the prototype's window.__nexula).
-(window as unknown as { __nexula: unknown }).__nexula = { state, P, select, setMode, triggerFire, triggerSynFire, answer, enterInside, exitInside, addSynapse, enterSynapse, startQuiz, camera, bloom, renderer, lights: { key, rim } };
+(window as unknown as { __nexula: unknown }).__nexula = { state, P, select, setMode, triggerFire, triggerSynFire, answer, enterInside, exitInside, addSynapse, enterSynapse, startQuiz, resumeQuiz, account, camera, bloom, renderer, lights: { key, rim } };
