@@ -1,0 +1,157 @@
+/**
+ * All learning content for Module 1. Pure data: no rendering code here.
+ *
+ * REVIEW: every `desc`, `short` and `fact` was written by Claude and has not
+ * been reviewed by an expert yet. Get them checked before public launch.
+ */
+
+export type Level = 1 | 2 | 3;
+
+export type PartId =
+  | 'dendrites' | 'spines' | 'soma' | 'nucleus' | 'hillock' | 'axon' | 'myelin' | 'nodes' | 'terminals'
+  | 'nucleolus' | 'nissl' | 'golgi' | 'mitochondria'
+  | 'partner'
+  | 'pre' | 'vesicles' | 'cachan' | 'cleft' | 'nt' | 'receptors' | 'post' | 'reuptake';
+
+export interface PartContent {
+  id: PartId;
+  name: string;
+  color: string;
+  /** Rough half-size used to frame the camera on this part. */
+  size: number;
+  /** Which zoom level the part lives on. Defaults to 1. */
+  level?: Level;
+  /** Prompt for "find it" quiz questions. */
+  find?: string;
+  /** Can't be asked as a "find it" question (too hard to tap). */
+  nofind?: boolean;
+  /** Decoration only: not selectable, not quizzed. */
+  decor?: boolean;
+  desc?: string;
+  short?: string;
+  /** May contain inline HTML (e.g. <i>). */
+  fact?: string;
+}
+
+export const PARTS: PartContent[] = [
+  {id:'dendrites',name:'Dendrites',find:'Find the dendrites',color:'#8b6bff',size:4.4,
+   desc:'Branching extensions that collect incoming signals from other neurons. Their tree-like shape gives the neuron a huge surface area for connections.',
+   short:'They receive signals from other neurons.',
+   fact:'A single cortical neuron can receive inputs from thousands of other neurons, mostly onto tiny bumps on its dendrites called dendritic spines.'},
+  {id:'spines',name:'Dendritic spines',find:'Find the dendritic spines',color:'#b07cff',size:.42,
+   desc:'Tiny protrusions along the dendrites. Each one usually receives a single excitatory synapse, and its shape (thin, stubby or mushroom) affects how strongly that input is felt.',
+   short:'They’re small bumps on the dendrites where most excitatory synapses land.',
+   fact:'Spines can grow, shrink and appear within hours as you learn. They’re one of the physical traces of memory, and a single neuron can carry thousands of them.'},
+  {id:'soma',name:'Cell body (soma)',find:'Find the cell body',color:'#4cc9f0',size:1.7,
+   desc:'The neuron’s main body. It keeps the cell alive and adds up the excitatory and inhibitory signals arriving from the dendrites.',
+   short:'It keeps the cell alive and adds up incoming signals.',
+   fact:'“Soma” is Greek for “body”. Neuron cell bodies make up much of the brain’s grey matter.'},
+  {id:'nucleus',name:'Nucleus',find:'Find the nucleus',color:'#ff4fa3',size:1.0,
+   desc:'The cell’s control room. It holds the neuron’s DNA and decides which proteins get made, including the receptors and ion channels the neuron needs to signal.',
+   short:'It holds the DNA and controls which proteins are made.',
+   fact:'Most neurons stop dividing once they mature, so many of the neurons in your brain are about as old as you are.'},
+  {id:'hillock',name:'Axon hillock',find:'Find the axon hillock',color:'#ffd166',size:1.2,
+   desc:'The cone-shaped region where the cell body narrows into the axon. If the summed signals push the membrane past threshold (about −55 mV), an action potential is triggered here.',
+   short:'It’s the trigger zone where the action potential starts.',
+   fact:'Strictly, the spike usually begins in the axon initial segment just past the hillock, a stretch packed with sodium channels.'},
+  {id:'axon',name:'Axon',find:'Find the axon',color:'#3ff0c4',size:5.2,nofind:true,
+   desc:'A long, thin cable that carries the action potential away from the cell body towards other cells. Most neurons have a single axon, which can branch at its end.',
+   short:'It carries the signal away from the cell body.',
+   fact:'Some axons running from your spinal cord down to your foot are around a metre long.'},
+  {id:'myelin',name:'Myelin sheath',find:'Find the myelin sheath',color:'#c9d6ff',size:1.5,
+   desc:'A fatty, insulating wrap around the axon. It’s made by oligodendrocytes in the brain and spinal cord and by Schwann cells in the rest of the body, and it makes signals travel much faster.',
+   short:'It insulates the axon so signals travel faster.',
+   fact:'Myelinated axons can conduct signals at over 100 m/s, compared with around 1 m/s for thin unmyelinated ones. Multiple sclerosis damages myelin.'},
+  {id:'nodes',name:'Nodes of Ranvier',find:'Find a node of Ranvier',color:'#ff9f1c',size:.75,
+   desc:'Tiny gaps between the myelin segments, packed with voltage-gated sodium channels. The action potential is regenerated at each node, so it appears to jump from gap to gap.',
+   short:'They’re gaps where the signal is regenerated as it jumps along.',
+   fact:'This jumping is called saltatory conduction, from the Latin <i>saltare</i>, “to jump”. Fire a signal to watch it.'},
+  {id:'terminals',name:'Axon terminals',find:'Find the axon terminals',color:'#ff6b9a',size:1.9,
+   desc:'The branched endings of the axon. When an action potential arrives, they release chemical messengers called neurotransmitters onto the next cell.',
+   short:'They release neurotransmitters to pass the signal on.',
+   fact:'The terminal never actually touches the next cell. They’re separated by the synaptic cleft, a gap of roughly 20–40 nanometres.'},
+  {id:'nucleolus',name:'Nucleolus',find:'Find the nucleolus',color:'#c77dff',size:.32,level:2,
+   desc:'A dense region inside the nucleus where ribosomes are assembled. Neurons make a lot of protein, so their nucleoli are usually large and easy to spot.',
+   short:'It’s where ribosomes are made.',
+   fact:'The nucleolus has no membrane around it. It’s a cluster of RNA and protein that forms around the genes for ribosomal RNA.'},
+  {id:'nissl',name:'Nissl bodies',find:'Find the Nissl bodies',color:'#2fd27a',size:.42,level:2,
+   desc:'Stacks of rough endoplasmic reticulum studded with ribosomes. They’re the neuron’s protein factories, making the enzymes, receptors and channels it needs.',
+   short:'They’re stacks of rough ER that make proteins.',
+   fact:'They’re found in the cell body and dendrites but not in the axon hillock or axon, which is one way to spot where the axon begins under a microscope. They’re named after Franz Nissl, whose stain made them visible.'},
+  {id:'golgi',name:'Golgi apparatus',find:'Find the Golgi apparatus',color:'#ffb84d',size:.42,level:2,
+   desc:'A stack of flattened membrane sacs that sorts, modifies and packages proteins from the Nissl bodies, then ships them to where they’re needed, such as the axon terminals.',
+   short:'It packages and ships proteins.',
+   fact:'Camillo Golgi first described it in 1898, in nerve cells. He shared the 1906 Nobel Prize with Santiago Ramón y Cajal.'},
+  {id:'mitochondria',name:'Mitochondria',find:'Find a mitochondrion',color:'#ff6a3d',size:.34,level:2,
+   desc:'The cell’s power plants, turning glucose and oxygen into ATP. Neurons burn through energy restoring their ion balance after every signal.',
+   short:'They make energy (ATP) for the cell.',
+   fact:'Your brain is about 2% of your body weight but uses roughly 20% of its energy. Mitochondria are shipped down the axon and cluster at the terminals, where demand is highest.'},
+  {id:'partner',name:'Next neuron',color:'#5aa9ff',size:1,decor:true},
+  {id:'pre',name:'Presynaptic terminal',find:'Find the presynaptic terminal',color:'#ff6b9a',size:.24,level:3,
+   desc:'The swollen end of the axon (a terminal bouton) where the signal leaves the neuron. It’s packed with vesicles of neurotransmitter and the machinery to release them.',
+   short:'It’s the sending side of the synapse.',
+   fact:'One axon can end in thousands of terminals, so a single neuron can pass messages to thousands of others.'},
+  {id:'vesicles',name:'Synaptic vesicles',find:'Find the synaptic vesicles',color:'#d36bff',size:.13,level:3,
+   desc:'Tiny membrane bubbles, each holding thousands of neurotransmitter molecules. Some wait docked at the membrane, ready to release the instant a signal arrives.',
+   short:'They store neurotransmitter and release it on cue.',
+   fact:'Each vesicle releases a fixed packet, or “quantum”, of neurotransmitter. Working this out helped earn Bernard Katz a share of the 1970 Nobel Prize.'},
+  {id:'cachan',name:'Calcium channels',find:'Find a calcium channel',color:'#ffd23f',size:.1,level:3,
+   desc:'Voltage-gated channels in the terminal membrane that open when the action potential arrives. Calcium rushes in, and that calcium is the trigger that makes vesicles fuse and release their contents.',
+   short:'They let calcium in, which triggers release.',
+   fact:'The step from calcium entering to neurotransmitter being released takes well under a millisecond.'},
+  {id:'cleft',name:'Synaptic cleft',find:'Find the synaptic cleft',color:'#7fe9ff',size:.14,level:3,
+   desc:'The narrow gap between the two neurons. Neurotransmitter has to drift across it to deliver the message.',
+   short:'It’s the gap the neurotransmitter crosses.',
+   fact:'It’s only about 20–40 nanometres wide, so the crossing takes a tiny fraction of a millisecond.'},
+  {id:'nt',name:'Neurotransmitters',find:'Find the neurotransmitters',color:'#fff07a',size:.09,level:3,nofind:true,
+   desc:'The chemical messengers, such as glutamate, GABA, dopamine and serotonin. Released into the cleft, they drift across and bind to receptors on the next cell.',
+   short:'They’re the chemical messengers that carry the signal across.',
+   fact:'Glutamate is the brain’s main excitatory transmitter and GABA its main inhibitory one. Classic psychedelics like psilocybin act mainly on a serotonin receptor called 5-HT2A.'},
+  {id:'receptors',name:'Receptors',find:'Find the receptors',color:'#ff3f7f',size:.11,level:3,
+   desc:'Proteins on the receiving cell that each recognise a specific neurotransmitter, like a lock that fits one key. When one binds, the receptor opens an ion channel or sets off a chemical cascade inside the cell.',
+   short:'They detect the neurotransmitter and pass the signal into the next cell.',
+   fact:'One neurotransmitter can have many receptor types. Serotonin alone has at least 14, which is why drugs that target different ones have such different effects.'},
+  {id:'post',name:'Postsynaptic membrane',find:'Find the postsynaptic membrane',color:'#5aa9ff',size:.26,level:3,
+   desc:'The receiving side of the synapse, here on a dendritic spine of the next neuron. It’s dense with receptors and the machinery that turns the chemical message back into an electrical one.',
+   short:'It’s the receiving side, on the next neuron.',
+   fact:'Under an electron microscope it shows up as a dark band called the postsynaptic density, packed with hundreds of different proteins.'},
+  {id:'reuptake',name:'Reuptake transporters',find:'Find a reuptake transporter',color:'#3ee08f',size:.1,level:3,
+   desc:'Pumps on the terminal that pull neurotransmitter back out of the cleft. This ends the signal and recycles the molecules for reuse.',
+   short:'They clear neurotransmitter from the cleft so it can be reused.',
+   fact:'SSRI antidepressants work by blocking the serotonin transporter, so serotonin lingers in the cleft for longer.'},
+];
+
+/** Selectable parts at each level, in Prev/Next order. */
+export const L1: PartId[] = ['dendrites','spines','soma','nucleus','hillock','axon','myelin','nodes','terminals'];
+export const L2: PartId[] = ['nucleus','nucleolus','nissl','golgi','mitochondria'];
+export const L3: PartId[] = ['pre','vesicles','cachan','cleft','nt','receptors','post','reuptake'];
+
+export type ScopeId = 'neuron' | 'cell' | 'synapse' | 'all';
+export const SCOPES: Record<ScopeId, {name: string; sub: string}> = {
+  neuron:{name:'The whole neuron',sub:'Dendrites to axon terminals'},
+  cell:{name:'Inside the cell body',sub:'The organelles'},
+  synapse:{name:'The synapse',sub:'How the signal crosses'},
+  all:{name:'Everything',sub:'All three levels'},
+};
+
+/** In "find it" questions, tapping a part inside the target also counts. */
+export const ACCEPT: Partial<Record<PartId, PartId[]>> = {soma:['nucleus'],pre:['vesicles'],post:['receptors']};
+
+/** Captions for the action potential animation: [start time in s, caption]. */
+export const FIRE_STAGES: [number, string][] = [
+  [0,'1 · Signals arrive at the dendrites'],
+  [1.0,'2 · The cell body adds them up'],
+  [1.3,'3 · Threshold reached at the hillock: it fires!'],
+  [1.75,'4 · The signal jumps from node to node'],
+  [2.95,'5 · Terminals release neurotransmitters'],
+];
+
+/** Captions for the synapse transmission animation. */
+export const SYN_STAGES: [number, string][] = [
+  [0,'1 · The action potential reaches the terminal'],
+  [.7,'2 · Calcium channels open and Ca²⁺ rushes in'],
+  [1.35,'3 · Vesicles fuse and release neurotransmitter'],
+  [2.0,'4 · It crosses the cleft and binds to receptors'],
+  [2.9,'5 · The next neuron responds'],
+  [3.6,'6 · Transporters pull it back in for reuse'],
+];
