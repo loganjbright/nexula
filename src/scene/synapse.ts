@@ -222,8 +222,15 @@ export function buildSynapse(lookId = 'ink') {
     return { pos: new V3(mid * s, p.y - p.ny * T / 2, mid * c), n };
   };
   const nearest = (prof: PS[], r: number, y: number) => { let b = 0, d = 1e9; prof.forEach((p, i) => { const e = (p.r - r) ** 2 + (p.y - y) ** 2; if (e < d) { d = e; b = i; } }); return b; };
-  const protMats = {} as Record<Kind, { back: InkMat; cut: InkMat }>;
-  for (const k of ['ca', 'rec', 'reu'] as Kind[]) protMats[k] = { back: inkMat(S, mats, KIND_PART[k], {}), cut: inkMat(S, mats, KIND_PART[k], {}) };
+  const protMats = {} as Record<Kind, { back: InkMat; cut: InkMat; front: InkMat }>;
+  for (const k of ['ca', 'rec', 'reu'] as Kind[]) protMats[k] = { back: inkMat(S, mats, KIND_PART[k], {}), cut: inkMat(S, mats, KIND_PART[k], {}),
+    front: inkMat(S, mats, KIND_PART[k], { transparent: true, opacity: 0 }, undefined, true) };
+  /** What fills the front half: shown only as the cut heals, with the front of the membrane. */
+  const frontStuff: THREE.Object3D[] = [];
+  const addFront = (o: THREE.Object3D, pid: PartId) => {
+    o.traverse(c => { c.castShadow = true; c.receiveShadow = true; }); tag(o, pid, { healOnly: true }); root.add(o); frontStuff.push(o);
+    o.traverse(c => { if ((c as THREE.Mesh).isMesh) pickables.push(c); });
+  };
   const proteins: { kind: Kind; pos: V3; n: V3 }[] = [];
   const place = (kind: Kind, prof: PS[], r: number, y: number, f: number) => {
     const cut = Math.abs(Math.cos(f)) < 1e-6, at = onMem(prof, nearest(prof, r, y), f);
@@ -239,6 +246,14 @@ export function buildSynapse(lookId = 'ink') {
     g.traverse(o => { if ((o as THREE.Mesh).isMesh) pickables.push(o); });
     proxy(KIND_PART[kind], new THREE.SphereGeometry(.13, 8, 6), at.pos.clone().addScaledVector(at.n, .05));
     proteins.push({ kind, pos: at.pos, n: at.n });
+    // its partner in the front half: the other half of a protein on the cut, or a mirror image of one further back
+    const fg = new THREE.Group();
+    if (cut) { fg.add(new THREE.Mesh(new THREE.LatheGeometry([...pts, pts[0]], 28, -Math.PI / 2, Math.PI), M.front)); fg.position.copy(at.pos); fg.quaternion.copy(g.quaternion); }
+    else {
+      const mt = onMem(prof, nearest(prof, r, y), Math.PI - f);
+      fg.add(new THREE.Mesh(new THREE.LatheGeometry([...pts, pts[0]], 28), M.front)); fg.position.copy(mt.pos); fg.quaternion.setFromUnitVectors(Y, mt.n);
+    }
+    addFront(fg, KIND_PART[kind]);
   };
   const R = Math.PI / 2, L = 3 * Math.PI / 2;
   // Ca²⁺ channels at the active zone, receptors across the spine's face, transporters at the edge of the terminal
@@ -250,6 +265,7 @@ export function buildSynapse(lookId = 'ink') {
   const vesM = inkMat(S, mats, 'vesicles', { color: lin(HEAD), roughness: .45 });
   const lumM = inkMat(S, mats, 'vesicles', { color: lin(LUMEN) }), ringM = inkMat(S, mats, 'vesicles', { color: lin(RING), roughness: .5 });
   const ntGeo = new THREE.SphereGeometry(.024, 10, 8), ntM = inkMat(S, mats, 'nt', { color: lin(NT), emissive: lin(NT).multiplyScalar(.25) });
+  const ntFrontM = inkMat(S, mats, 'nt', { color: lin(NT), emissive: lin(NT).multiplyScalar(.25), transparent: true, opacity: 0 }, undefined, true);
   const preIn = (y: number) => { let r = 0; for (const p of PRE) if (Math.abs(p.y - y) < .06 && p.r > r) r = p.r; return r - T; };
   interface Ves { g: THREE.Group; home: V3; docked: boolean }
   const ves: Ves[] = [];
@@ -283,6 +299,9 @@ export function buildSynapse(lookId = 'ink') {
     const m = new THREE.Mesh(ntGeo, ntM), b = new V3(r * Math.sin(a), CLEFT_Y + (rnd() - .5) * .14, Math.min(-.05, r * Math.cos(a)));
     m.position.copy(b); m.castShadow = true; tag(m, 'nt', { inside: true }); root.add(m); idle.push({ m, b, ph: rnd() * 9 });
     proxy('nt', new THREE.SphereGeometry(.09, 6, 5), b);
+    // and its mirror image in the front half
+    const fm = new THREE.Mesh(ntGeo, ntFrontM), fb = b.clone().setZ(-b.z);
+    fm.position.copy(fb); addFront(fm, 'nt'); idle.push({ m: fm, b: fb, ph: rnd() * 9 });
   }
 
   /* the cleft: a faint tint when it's picked out, and a tap target */
@@ -440,7 +459,7 @@ export function buildSynapse(lookId = 'ink') {
   function setLook(id: string) {
     const L = LOOKS.find(l => l.id === id) ?? LOOKS[0];
     S.rim.value.set(L.rim); S.rimK.value = L.rimK;
-    for (const k of ['ca', 'rec', 'reu'] as Kind[]) { protMats[k].back.color.copy(lin(L.tone[k].back)); protMats[k].cut.color.copy(lin(L.tone[k].cut)); }
+    for (const k of ['ca', 'rec', 'reu'] as Kind[]) { protMats[k].back.color.copy(lin(L.tone[k].back)); protMats[k].cut.color.copy(lin(L.tone[k].cut)); protMats[k].front.color.copy(lin(L.tone[k].back)); }
   }
   setLook(lookId);
 
@@ -470,6 +489,7 @@ export function buildSynapse(lookId = 'ink') {
       m.depthWrite = st.front ? op > .97 : op > .5;
     }
     for (const f of fronts) for (const o of f.meshes) { o.visible = f.m.opacity > .01; o.userData.active = heal > .5; }
+    for (const o of frontStuff) o.visible = heal > .01;
     for (const o of idle) o.m.position.set(o.b.x + Math.sin(t * .6 + o.ph) * .05, o.b.y + Math.sin(t * .9 + o.ph * 2) * .03, o.b.z + Math.cos(t * .5 + o.ph) * .05);
     const cl = look('cleft'); cleftM.opacity = Math.min(.35, Math.max(cl.lit, cl.flash) * .35) * cl.op; cleftMesh.visible = cleftM.opacity > .005;
     // the signal arrives down the axon
