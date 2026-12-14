@@ -85,6 +85,8 @@ html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-fam
 .caption{position:fixed;left:50%;top:104px;transform:translate(-50%,-8px);z-index:7;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:8px 15px;border-radius:999px;font-size:13.5px;font-weight:500;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 .caption.on{opacity:1;transform:translate(-50%,0)}
 @media (min-width:820px) and (orientation:landscape){.caption{top:70px;left:calc((100% - 392px)/2)}}
+.syntags{position:fixed;inset:0;z-index:2;pointer-events:none;transition:opacity .4s}
+.syntags span{position:absolute;left:0;top:0;font-family:var(--mono, ui-monospace, monospace);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink, #1f1f29);white-space:nowrap;opacity:0;transition:opacity .3s}
 .tip{position:fixed;z-index:8;pointer-events:none;background:var(--ink);color:#fff;padding:5px 10px;border-radius:8px;font-size:12.5px;font-weight:500;opacity:0;transition:opacity .15s}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);font-family:var(--mono);font-size:11px;letter-spacing:.2em;z-index:9;background:var(--paper);transition:opacity .6s}
 

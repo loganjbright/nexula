@@ -18,6 +18,7 @@ import { rng, shuffle, EASE, taperTube, capsule } from './lib/util';
 import { recordAnswer, saveRoundState, finishRound, getTopic, getResumable, onProgressChange, uuid, sync, type RoundState } from './progress';
 import { initRecall, renderRecall, recallClick, recallKey, recallActive, recallLevelName, recallShowsAccount, stopRecall, rc } from './recall';
 import { initAccount, saveCardHtml, accountLineHtml, handleAccountClick, handleAccountInput, handleAccountSubmit, accountFormActive, account } from './account';
+import { buildSynapse } from './scene/synapse';
 import { buildNeuron, SOMA, NUC_POS, NUC_R, HILL, MS, ME, BOUTON_R } from './scene/neuron';
 import { THEMES, BG_FRAG, FINAL, NEURON_VERT, NEURON_FRAG, sprite, type Theme } from './scene/look';
 import { buildMembrane, MEMBRANE_STYLES, AX_U } from './ap/membrane';
@@ -30,7 +31,6 @@ THREE.ColorManagement.enabled = false;
 const V3 = THREE.Vector3;
 type V3 = THREE.Vector3;
 type AnyMesh = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
-type GlowMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -79,6 +79,8 @@ try {
 }
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+// only the level 3 synapse casts shadows (its lights live inside it, so they cost nothing elsewhere)
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(32, 1, .005, 300);
 camera.position.set(0, 3, 22);
@@ -180,89 +182,23 @@ for (let i = 0; i < 10; i++) {
   addProxy('mitochondria', new THREE.SphereGeometry(.13, 10, 8), cell).position.copy(c);
 }
 
-/* ---------- level 3: synapse ---------- */
-// Built in units where the presynaptic terminal has radius 1, then scaled down onto a bouton.
-const K3 = BOUTON_R / .15;   // the synapse was designed around a bouton of radius 0.15
+// Lesson 2's drawn membrane (built here because the synapse shares its Ink / Soft look)
+const membrane = buildMembrane(document.getElementById('membrane') as HTMLCanvasElement);
+
+/* ---------- level 3: synapse (scene/synapse.ts: the ink cutaway, its cut fixed at the front) ---------- */
+const K3 = BOUTON_R / .15;   // the partner dendrite was designed around a bouton of radius 0.15
 const SB = N.boutons[0], SDIR = SB.dir.clone().normalize();
-const syn = new THREE.Group(); syn.position.copy(SB.pos).addScaledVector(SDIR, .1335 * K3);
-syn.quaternion.setFromUnitVectors(new V3(0, 1, 0), SDIR); syn.scale.setScalar(.15 * K3); body.add(syn);
-const sr3 = rng(33);
-function sProxy(pid: PartId, geo: THREE.BufferGeometry, pos: V3) { const m = addProxy(pid, geo, syn); m.position.copy(pos); return m; }
-function orient(m: THREE.Object3D, n: V3) { m.quaternion.setFromUnitVectors(new V3(0, 1, 0), n); }
-const PRE_C = new V3(0, -.89, 0);
-function prePt(th: number, ph: number, off: number) {
-  const a = Math.sin(th), c = Math.cos(th);
-  const p = new V3(a * Math.cos(ph), .8 * c, a * Math.sin(ph)).add(PRE_C);
-  const n = new V3(a * Math.cos(ph), c / .8, a * Math.sin(ph)).normalize();
-  if (off) p.addScaledVector(n, off);
-  return { p, n };
-}
-{ const m = addMesh('pre', new THREE.SphereGeometry(1, 48, 36), syn); m.position.copy(PRE_C); m.scale.set(1, .8, 1); m.renderOrder = 2; }
-const preAxon = new THREE.CatmullRomCurve3([new V3(.3, -3.8, .2), new V3(.15, -2.8, .05), new V3(0, -1.9, 0), new V3(0, -1.3, 0)]);
-addMesh('pre', taperTube(preAxon, 30, 12, .3, .42), syn).renderOrder = 2;
-// vesicles
-const vesicles: AnyMesh[] = [], docked: AnyMesh[] = [];
-for (let i = 0; i < 7; i++) {
-  const th = .08 + sr3() * .38, ph = i / 7 * Math.PI * 2 + sr3() * .4; const h = prePt(th, ph, -.11), f = prePt(th, ph, -.02);
-  const v = addMesh('vesicles', new THREE.SphereGeometry(.085, 16, 12), syn); v.position.copy(h.p);
-  v.userData.home = h.p.clone(); v.userData.fuse = f.p.clone(); vesicles.push(v); docked.push(v);
-}
-for (let tr = 0; tr < 900 && vesicles.length < 40; tr++) {
-  const p = new V3((sr3() - .5) * 1.6, -.25 - sr3() * .55, (sr3() - .5) * 1.6);
-  const e = p.x * p.x + Math.pow((p.y - PRE_C.y) / .8, 2) + p.z * p.z; if (e > .72) continue;
-  if (vesicles.some(v => v.position.distanceTo(p) < .19)) continue;
-  const v = addMesh('vesicles', new THREE.SphereGeometry(.085, 16, 12), syn); v.position.copy(p); v.userData.home = p.clone(); vesicles.push(v);
-}
-// calcium channels
-const caPos: V3[] = [], caN: V3[] = [];
-for (let i = 0; i < 7; i++) {
-  const h = prePt(.3 + sr3() * .25, i / 7 * Math.PI * 2 + .3, 0); caPos.push(h.p); caN.push(h.n);
-  const m = addMesh('cachan', new THREE.CylinderGeometry(.05, .05, .17, 12), syn); m.position.copy(h.p); orient(m, h.n);
-  const r = addMesh('cachan', new THREE.TorusGeometry(.05, .016, 8, 16), syn); r.position.copy(h.p).addScaledVector(h.n, .085); orient(r, h.n); r.rotateX(Math.PI / 2);
-  sProxy('cachan', new THREE.SphereGeometry(.1, 8, 6), h.p);
-}
-// reuptake transporters
-const reuPos: V3[] = [], reuN: V3[] = [];
-for (let i = 0; i < 5; i++) {
-  const h = prePt(.68 + sr3() * .15, i / 5 * Math.PI * 2 + 1.1, 0); reuPos.push(h.p.clone().addScaledVector(h.n, .08)); reuN.push(h.n);
-  const m = addMesh('reuptake', capsule(.2, .06), syn); m.position.copy(h.p); orient(m, h.n); sProxy('reuptake', new THREE.SphereGeometry(.12, 8, 6), h.p);
-}
-// cleft
-addMesh('cleft', new THREE.CylinderGeometry(.8, .8, .17, 48), syn).renderOrder = 3;
-// postsynaptic spine + dendrite shaft
-const POST_C = new V3(0, .7275, 0);
-{
-  const m = addMesh('post', new THREE.SphereGeometry(.85, 48, 36), syn); m.position.copy(POST_C); m.scale.set(1, .75, 1);
-  const n = addMesh('post', new THREE.CylinderGeometry(.24, .3, 1.1, 24), syn); n.position.set(0, 1.75, 0);
-  addMesh('post', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new V3(-2.4, 2.9, .3), new V3(-.8, 2.75, .1), new V3(.8, 2.7, -.1), new V3(2.4, 2.55, -.3)]), 40, .55, 20, false), syn);
-  const psd = addMesh('post', new THREE.CylinderGeometry(.5, .5, .03, 32), syn); psd.position.set(0, .105, 0);
-  for (const o of P.post.meshes) o.renderOrder = 2;
-}
-// receptors
-const recPos: V3[] = [];
-for (let i = 0; i < 11; i++) {
-  const th = Math.sqrt(sr3()) * .62, ph = sr3() * Math.PI * 2; const a = Math.sin(th), c = Math.cos(th);
-  const p = new V3(.85 * a * Math.cos(ph), -.6375 * c, .85 * a * Math.sin(ph)).add(POST_C);
-  const n = new V3(a * Math.cos(ph), -c / .75, a * Math.sin(ph)).normalize();
-  const m = addMesh('receptors', new THREE.CylinderGeometry(.045, .055, .15, 10), syn); m.position.copy(p).addScaledVector(n, .02); orient(m, n);
-  const cup = addMesh('receptors', new THREE.SphereGeometry(.04, 10, 8), syn); cup.position.copy(p).addScaledVector(n, .1);
-  recPos.push(p.clone().addScaledVector(n, .13)); sProxy('receptors', new THREE.SphereGeometry(.1, 8, 6), p);
-}
-// idle neurotransmitter molecules in the cleft
-const ntIdle: AnyMesh[] = [];
-for (let i = 0; i < 16; i++) {
-  const a = sr3() * Math.PI * 2, r = Math.sqrt(sr3()) * .6; const p = new V3(Math.cos(a) * r, (sr3() - .5) * .1, Math.sin(a) * r);
-  const m = addMesh('nt', new THREE.SphereGeometry(.03, 10, 8), syn); m.position.copy(p); m.userData.base = p.clone(); m.userData.ph = sr3() * 10; ntIdle.push(m);
-  sProxy('nt', new THREE.SphereGeometry(.07, 6, 5), p);
-}
-// animation pools: small solid beads that fade in and out
-function pool(n: number, r: number, parent: THREE.Object3D): GlowMesh[] {
-  const g = new THREE.SphereGeometry(r, 10, 8), a: GlowMesh[] = [];
-  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); m.visible = false; m.renderOrder = 4; parent.add(m); a.push(m); }
-  return a;
-}
-const caIons = pool(16, .035, syn), ntP = pool(48, .03, syn), synPulse = pool(1, .28, syn)[0];
-caIons.forEach(m => m.material.color.set('#e0a100'));
+/** Where the synapse sits: just off the first bouton, in body units. */
+const SYN_AT = SB.pos.clone().addScaledVector(SDIR, .1335 * K3);
+/** World units per synapse unit: the terminal comes out about the size of the old one. */
+const SYN_K = .15 * K3 * S * .7;
+// The synapse stands upright in the world (terminal on top, cut facing the overview camera) rather than
+// following the bouton's direction, so the cut always opens towards you.
+const SYN = buildSynapse(membrane.style);
+SYN.root.scale.setScalar(SYN_K); scene.add(SYN.root);
+for (const o of SYN.pickables) pickables.push(o);
+const SYN_TGT = new V3(0, -.05, 0), SYN_DIR = new V3(0, .3, 1).normalize();
+function placeSynapse() { world.updateMatrixWorld(true); SYN.root.position.copy(body.localToWorld(SYN_AT.clone())); SYN.root.updateMatrixWorld(true); }
 // partner dendrite (spawned at level 1): a second neuron's thin dendrite reaching the bouton
 const contact = SB.pos.clone().addScaledVector(SDIR, .17 * K3);
 let side = new V3(0, 1, 0).cross(SDIR); if (side.lengthSq() < .01) side = new V3(0, 0, 1); side.normalize();
@@ -292,8 +228,7 @@ let synGrowT = 0; partnerTube.geometry.setDrawRange(0, 0); partnerHead.scale.set
 P.nucleolus.focus = nucleolus.position.clone(); P.nucleolus.focusObj = cell;
 P.nissl.focus = nisslPos[0].clone(); P.golgi.focus = GOLGI.clone(); P.mitochondria.focus = mitoPos[0].clone();
 P.nissl.focusObj = P.golgi.focusObj = P.mitochondria.focusObj = cell;
-([['pre', new V3(0, -.9, 0)], ['vesicles', new V3(0, -.42, 0)], ['cachan', caPos[0]], ['cleft', new V3(0, 0, 0)], ['nt', new V3(0, 0, 0)],
-  ['receptors', recPos[0]], ['post', new V3(0, 1.2, 0)], ['reuptake', reuPos[0]]] as [PartId, V3][]).forEach(([id, v]) => { P[id].focus = v.clone(); P[id].focusObj = syn; });
+for (const [id, f] of Object.entries(SYN.focus) as [PartId, { pos: V3; size: number }][]) { P[id].focus = f.pos.clone(); P[id].focusObj = SYN.root; P[id].size = f.size * SYN_K * 1.5; }
 
 /* ---------- signal sprites (the action potential) ---------- */
 const head = sprite(true, .9); body.add(head);
@@ -304,7 +239,6 @@ const outs = N.outPaths.map(c => { const s = sprite(false, .26); body.add(s); re
 const nts = Array.from({ length: 30 }, () => { const s = sprite(false, .1); body.add(s); return { s, v: new V3(), life: 0 }; });
 
 /* ---------- lesson 2: the membrane at the axon initial segment, drawn in 2D over the scene ---------- */
-const membrane = buildMembrane(document.getElementById('membrane') as HTMLCanvasElement);
 // The dive: one continuous move that turns the axon level and zooms onto a point on its top edge.
 // The drawing is fed the camera's own numbers each frame, so it lands exactly on the 3D axon and
 // carries on zooming from there; the neuron crossfades out as the drawing takes over.
@@ -360,8 +294,7 @@ function applyTheme(t: Theme) {
   for (const s of trail) s.material.color.set(Array.isArray(t.trail) ? t.trail[0] : t.trail);
   for (const d of [...dends, ...outs]) d.s.material.color.set(t.head);
   nts.forEach((p, j) => p.s.material.color.set(Array.isArray(t.trail) ? t.trail[j % t.trail.length] : t.trail));
-  ntP.forEach((m, j) => m.material.color.set(Array.isArray(t.trail) ? t.trail[j % t.trail.length] : t.head));
-  synPulse.material.color.set(t.head);
+  SYN.setTheme(t.paper, t.head);
   const css = (c: number[]) => `rgb(${c.map(x => Math.round(x * 255)).join(',')})`;
   membrane.setTube('#' + (P.axon.mat.uniforms.uColor.value as THREE.Color).getHexString(), css(t.rim));   // the 3D axon's own colour
   const root = document.documentElement.style;
@@ -384,7 +317,7 @@ function showMemStyle() {
 memSw.addEventListener('click', e => {
   e.stopPropagation();
   const b = (e.target as HTMLElement).closest<HTMLElement>('button[data-mem]'); if (!b) return;
-  membrane.setStyle(b.dataset.mem!); showMemStyle();
+  membrane.setStyle(b.dataset.mem!); SYN.setLook(membrane.style); showMemStyle();
 });
 showMemStyle();
 
@@ -469,7 +402,7 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 const PRI: Partial<Record<PartId, number>> = { nt: 0, vesicles: 1, cachan: 1, receptors: 1, reuptake: 1, cleft: 2, pre: 3, post: 3, nucleolus: 0, nucleus: 1, nodes: 1, spines: 1, nissl: 1, golgi: 1, mitochondria: 1, hillock: 2, terminals: 2 };
 function pick(cx: number, cy: number): PartId | null {
   const r = canvas.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera);
-  const hits = ray.intersectObjects(pickables, false).filter(h => canPick(h.object.userData.part)); if (!hits.length) return null;
+  const hits = ray.intersectObjects(pickables, false).filter(h => canPick(h.object.userData.part) && SYN.pickOk(h.object)); if (!hits.length) return null;
   const d0 = hits[0].distance, win = state.level === 3 ? .045 : state.level === 2 ? .4 : 2.2; let best: PartId | null = null, bp = 9;
   for (const h of hits) {
     if (h.distance > d0 + win) break;
@@ -508,7 +441,8 @@ const panel = $('panel');
 function listFor(): PartId[] { return state.level === 3 ? L3 : state.level === 2 ? L2 : L1; }
 function camDir() { return camera.position.clone().sub(controls.target).normalize().add(ov.dir).normalize(); }
 function goInside(dur?: number) { world.updateMatrixWorld(true); flyTo(body.localToWorld(new V3(0, 0, 0)), distFor(.78, .78) * 1.35, camDir(), dur); }
-function goSynapse(dur?: number) { world.updateMatrixWorld(true); flyTo(syn.localToWorld(new V3(0, 0, 0)), distFor(.13, .13) * 1.1, camDir(), dur); }
+/** Straight on to the cut, a little from above, as in the prototype. */
+function goSynapse(dur?: number) { placeSynapse(); flyTo(SYN.root.localToWorld(SYN_TGT.clone()), distFor(1.5 * SYN_K, 1.35 * SYN_K) * 1.2, SYN_DIR, dur); }
 function goLevel(dur?: number) { if (state.level === 3) goSynapse(dur); else if (state.level === 2) goInside(dur); else goOverview(dur); }
 function levelOf(id: PartId): Level { if (L3.includes(id)) return 3; if (state.level === 2 && L2.includes(id)) return 2; return L1.includes(id) ? 1 : 2; }
 function select(id: PartId) { const lv = levelOf(id); if (lv !== state.level) stopAllFire(); state.level = lv; state.selected = id; focusPart(id); render(); }
@@ -915,54 +849,20 @@ function triggerSynFire() {
 }
 function stopSynFire() {
   if (!sfire) return; sfire = null;
-  caIons.forEach(m => m.visible = false); ntP.forEach(m => m.visible = false); synPulse.visible = false;
-  vesicles.forEach(v => { v.position.copy(v.userData.home); v.scale.setScalar(1); }); hideCaption();
+  SYN.stopFire(); hideCaption();
 }
 function updateSynFire(now: number) {
   if (!sfire) return; const t = (now - sfire.s) / 1000; if (t < 0) return;
+  if (sfire.stage < 0) SYN.fire(sfire.s / 1000);
   let st = 0; for (let i = 0; i < SYN_STAGES.length; i++) if (t >= SYN_STAGES[i][0]) st = i;
   if (st !== sfire.stage) { sfire.stage = st; showCaption(SYN_STAGES[st][1]); }
-  synPulse.visible = t < .72; if (synPulse.visible) { preAxon.getPointAt(Math.min(1, t / .7), synPulse.position); synPulse.material.opacity = .9; }
+  // the synapse animates itself (scene/synapse.ts) on the same clock; the parts light up in step
   if (t >= .55 && t < .95) P.pre.flash = Math.max(P.pre.flash, .5);
-  if (t >= .7 && !sfire.ca) {
-    sfire.ca = true; P.cachan.flash = 1;
-    caIons.forEach((m, i) => {
-      const k = i % caPos.length, u = m.userData;
-      u.a = caPos[k].clone().addScaledVector(caN[k], .45 + Math.random() * .25).add(new V3((Math.random() - .5) * .15, 0, (Math.random() - .5) * .15));
-      u.b = caPos[k].clone().addScaledVector(caN[k], -.3 - Math.random() * .2); u.d = Math.random() * .25;
-    });
-  }
-  if (sfire.ca) caIons.forEach(m => {
-    const u = m.userData, k = (t - .7 - u.d) / .55; m.visible = k > 0 && k < 1.25;
-    if (m.visible) { m.position.lerpVectors(u.a, u.b, Math.min(1, k)); m.material.opacity = k < 1 ? 1 : Math.max(0, 1 - (k - 1) * 4); }
-  });
-  if (t < 4.6) docked.forEach((v, i) => {
-    const k = Math.min(1, (t - 1.35 - i * .05) / .5); if (k <= 0) return;
-    v.position.lerpVectors(v.userData.home, v.userData.fuse, Math.min(1, k * 1.6)); v.scale.setScalar(Math.max(.001, 1 - Math.max(0, k - .55) / .45));
-  });
-  else { const k = Math.min(1, (t - 4.6) / .6); docked.forEach(v => { v.position.copy(v.userData.home); v.scale.setScalar(Math.max(.001, k)); }); }
-  if (t >= 1.75 && !sfire.nt) {
-    sfire.nt = true;
-    ntP.forEach((m, i) => {
-      const u = m.userData, v = docked[i % docked.length], j = i % reuPos.length;
-      u.a = (v.userData.fuse as V3).clone();
-      u.b = recPos[Math.floor(Math.random() * recPos.length)].clone().add(new V3((Math.random() - .5) * .06, 0, (Math.random() - .5) * .06));
-      u.d = Math.random() * .4; u.re = i % 2 === 0; u.c = reuPos[j].clone().addScaledVector(reuN[j], .06); u.c2 = reuPos[j].clone().addScaledVector(reuN[j], -.3);
-    });
-  }
-  if (sfire.nt) ntP.forEach(m => {
-    const u = m.userData, k = (t - 1.75 - u.d) / .75; if (k <= 0) { m.visible = false; return; }
-    m.visible = true; m.material.opacity = 1;
-    if (k < 1) { m.position.lerpVectors(u.a, u.b, EASE(k)); m.position.x += Math.sin(k * 9 + u.d * 20) * .03 * (1 - k); }
-    else if (t < 3.6) m.position.copy(u.b);
-    else if (u.re) {
-      const kk = (t - 3.6 - u.d * .5) / .7;
-      if (kk < 1) m.position.lerpVectors(u.b, u.c, Math.max(0, kk)); else if (kk < 1.5) m.position.lerpVectors(u.c, u.c2, (kk - 1) / .5); else m.visible = false;
-    } else { const kk = (t - 3.6) / .8; m.material.opacity = Math.max(0, 1 - kk); if (kk >= 1) m.visible = false; }
-  });
-  if (t >= 2.3 && t < 3.4) P.receptors.flash = Math.max(P.receptors.flash, .9);
+  if (t >= .7 && !sfire.ca) { sfire.ca = true; P.cachan.flash = 1; }
+  if (t >= 1.35 && !sfire.nt) { sfire.nt = true; P.vesicles.flash = .8; }
+  if (t >= 2.5 && t < 3.6) P.receptors.flash = Math.max(P.receptors.flash, .9);
   if (t >= 2.9 && t < 3.6) P.post.flash = Math.max(P.post.flash, .6 * Math.sin(Math.PI * (t - 2.9) / .7));
-  if (t >= 4.2 && t < 4.9) P.reuptake.flash = Math.max(P.reuptake.flash, 1);
+  if (t >= 4.1 && t < 4.7) P.reuptake.flash = Math.max(P.reuptake.flash, 1);
   if (t > 5.4) { stopSynFire(); if (state.mode === 'explore') render(); }
 }
 
@@ -1018,6 +918,29 @@ function applyLooks(dt: number, time: number) {
   }
 }
 
+/* ---------- the synapse follows the app's highlights, and heals as you turn away from its cut ---------- */
+const synTags = document.createElement('div'); synTags.className = 'syntags'; synTags.setAttribute('aria-hidden', 'true');
+synTags.innerHTML = SYN.tags.map(t => `<span>${P[t.pid].name}</span>`).join(''); document.body.appendChild(synTags);
+const synTagEls = [...synTags.children] as HTMLElement[];
+const synCam = new V3();
+function updateSynapse(time: number) {
+  const opAll = P.pre.look.op;
+  if (opAll > .01) placeSynapse();
+  synCam.copy(camera.position); SYN.root.worldToLocal(synCam);
+  const heal = SYN.update(time, synCam, pid => { const L = P[pid].look; return { op: L.op, lit: L.lit * (.85 + .15 * Math.sin(time * 2.4)), dim: L.dim, flash: P[pid].flash }; }, opAll);
+  // labels: only while exploring the synapse (in a quiz they'd give the answers away)
+  const show = opAll > .5 && state.mode === 'explore' && state.level === 3 && !state.selected && !sfire;
+  synTags.style.opacity = show ? '1' : '0';
+  if (!show) return;
+  SYN.tags.forEach((t, i) => {
+    tmpV.copy(t.at()); SYN.root.localToWorld(tmpV).project(camera);
+    const el = synTagEls[i], hw = el.offsetWidth / 2 + 8;
+    const x = Math.min(window.innerWidth - hw, Math.max(hw, (tmpV.x + 1) / 2 * window.innerWidth));   // keep labels on screen
+    el.style.transform = `translate(${x}px, ${(1 - tmpV.y) / 2 * window.innerHeight}px) translate(-50%, -50%)`;
+    el.style.opacity = String((t.inside ? 1 - heal : 1) * (tmpV.z < 1 ? 1 : 0));
+  });
+}
+
 /* ---------- loop ---------- */
 let last = performance.now();
 const scr = new THREE.Vector2();
@@ -1037,23 +960,20 @@ function loop() {
     if (k >= 1) tween = null;
   }
   if (state.mode === 'explore' && state.level === 1 && !state.selected && !ap.active && now - state.lastInput > 2500) neuron.rotation.x += dt * .12;
-  { const r = updateAP(dt); membrane.update(r.model, r.simDt, dt, time, ap.active); memSw.hidden = !ap.active; }
+  { const r = updateAP(dt); membrane.update(r.model, r.simDt, dt, time, ap.active); memSw.hidden = !ap.active && !(state.level === 3 && P.pre.look.op > .5); }
   controls.update(); doHover();
   updateFire(now, dt); updateSynFire(now);
-  controls.minDistance = ap.active ? .0005 : state.level === 3 ? .03 : state.level === 2 ? .25 : .8;
+  controls.minDistance = ap.active ? .0005 : state.level === 3 ? SYN_K * 1.6 : state.level === 2 ? .25 : .8;
   if (synGrowT) {
     const k = Math.min(1, (now - synGrowT) / 1800);
     partnerTube.geometry.setDrawRange(0, Math.floor(EASE(k) * 40) * 10 * 6);
     partnerHead.scale.setScalar(Math.max(.001, (k - .85) / .15));
     if (k >= 1) synGrowT = 0;
   }
-  if (state.level === 3) for (const m of ntIdle) {
-    const u = m.userData, b = u.base as V3;
-    m.position.set(b.x + Math.sin(time * 1.3 + u.ph) * .05, b.y + Math.sin(time * 2.1 + u.ph * 2) * .03, b.z + Math.cos(time * 1.1 + u.ph) * .05);
-  }
   const dec = Math.exp(-dt * 3.5);
   for (const p of PART_LIST) p.flash *= dec;
   applyLooks(dt, time);
+  updateSynapse(time);
   if (!window.innerWidth || !window.innerHeight) return; // hidden / zero-size viewport
   if (composer) {
     // the background stays quiet along the neuron (cell body → axon end), and its rings centre on the cell body
@@ -1072,4 +992,4 @@ resize(); snapOverview(); render(); loop();
 const ld = $('loading'); setTimeout(() => { ld.style.opacity = '0'; setTimeout(() => ld.remove(), 700); }, 150);
 
 // Debug / test hook.
-(window as unknown as { __nexula: unknown }).__nexula = { state, P, select, setMode, triggerFire, triggerSynFire, answer, enterInside, exitInside, addSynapse, enterSynapse, startQuiz, resumeQuiz, account, camera, renderer, applyTheme, THEMES, rc, enterLesson, ap, dive };
+(window as unknown as { __nexula: unknown }).__nexula = { state, P, SYN, select, setMode, triggerFire, triggerSynFire, answer, enterInside, exitInside, addSynapse, enterSynapse, startQuiz, resumeQuiz, account, camera, renderer, applyTheme, THEMES, rc, enterLesson, ap, dive };
