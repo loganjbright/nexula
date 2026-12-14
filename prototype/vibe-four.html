@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexula · the four themes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Young+Serif&family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--title:'Fraunces';--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:#07070a;color:#e9e9ee;font-family:Inter,system-ui,sans-serif}
+header{max-width:1320px;margin:0 auto;padding:36px 24px 8px}
+.k{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#8b8b96}
+h1{font-family:var(--title),serif;font-weight:400;font-size:44px;line-height:1.05;margin:10px 0 10px;letter-spacing:-.01em}
+header p{max-width:700px;color:#a9a9b4;line-height:1.55;margin:0}
+.controls{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:22px 0 0;padding:14px 16px;border:1px solid rgba(255,255,255,.08);border-radius:16px;background:rgba(255,255,255,.02)}
+.controls label{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8b8b96}
+.controls input[type=range]{accent-color:#cfd6ff;width:120px}
+.seg{display:flex;border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:3px}
+.seg button{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;font-size:13px;color:#9a9aa6}
+.seg button.on{background:#e9e9ee;color:#0a0a0d}
+.pill{all:unset;cursor:pointer;padding:9px 16px;border-radius:999px;background:#e9e9ee;color:#0a0a0d;font-size:13.5px;font-weight:600}
+.pill.ghost{background:none;border:1px solid rgba(255,255,255,.18);color:#e9e9ee}
+.grid{max-width:1320px;margin:0 auto;padding:22px 24px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:28px}
+.opt{display:flex;flex-direction:column;gap:12px}
+.phone{position:relative;aspect-ratio:9/19;border-radius:34px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:#000;box-shadow:0 30px 80px rgba(0,0,0,.5);user-select:none;-webkit-user-select:none}
+.phone canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.top{position:absolute;left:0;right:0;top:0;padding:18px 16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.brand{font-family:var(--mono);font-size:11px;letter-spacing:.28em;color:rgba(255,255,255,.85)}
+.chip{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.25);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:rgba(255,255,255,.8)}
+.sheet{position:absolute;left:10px;right:10px;bottom:10px;height:40%;display:flex;flex-direction:column;padding:15px 16px 14px;border-radius:24px;background:rgba(8,8,12,.5);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2)}
+.sheet .k{font-size:9.5px;color:rgba(255,255,255,.55);display:flex;align-items:center;gap:7px}
+.sheet .k i{width:6px;height:6px;border-radius:50%;display:inline-block}
+.sheet h2{font-family:var(--title),serif;font-weight:400;font-size:26px;line-height:1.02;margin:5px 0 5px;letter-spacing:-.005em}
+.sheet p{font-size:13px;line-height:1.45;color:rgba(255,255,255,.72);margin:0 0 8px}
+.dyk{border-top:1px solid rgba(255,255,255,.09);padding-top:8px;flex:1;min-height:0;overflow:hidden}
+.dyk p{margin:4px 0 0;font-size:12px;color:rgba(255,255,255,.62);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row{display:flex;gap:8px;margin-top:10px}
+.row button{all:unset;cursor:pointer;flex:1;text-align:center;padding:10px 0;border-radius:999px;font-size:13px;font-weight:600}
+.row .fire{flex:1.6;background:rgba(255,255,255,.92);color:#0a0a0d}
+.row .next,.row .prev{border:1px solid rgba(255,255,255,.18);color:rgba(255,255,255,.85)}
+.row .prev{flex:.45}
+.meta h3{font-family:var(--title),serif;font-weight:400;font-size:24px;margin:2px 0 4px}
+.meta p{margin:0;color:#a3a3ae;font-size:14px;line-height:1.5}
+.meta .k{color:#6f6f7a}
+.phone.light{background:#f4f2ee}
+.phone.light .brand{color:rgba(15,18,28,.85)}
+.phone.light .chip{color:rgba(15,18,28,.75);border-color:rgba(15,18,28,.16);background:rgba(255,255,255,.35)}
+.phone.light .sheet{background:rgba(255,255,255,.55);border-color:rgba(15,18,28,.08);color:#12141c}
+.phone.light .sheet .k{color:rgba(15,18,28,.5)}
+.phone.light .sheet p{color:rgba(15,18,28,.72)}
+.phone.light .dyk{border-top-color:rgba(15,18,28,.1)}
+.phone.light .dyk p{color:rgba(15,18,28,.62)}
+.phone.light .row .fire{background:#12141c;color:#fff}
+.phone.light .row .next,.phone.light .row .prev{border-color:rgba(15,18,28,.2);color:rgba(15,18,28,.85)}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">Nexula · the shortlist</div>
+  <h1>The four.</h1>
+  <p>Cobalt print, Atlas, Light halo and Pastel aura, side by side. Drag to turn, scroll or pinch to zoom, tap to fire, “Next →” to step through the parts and see how each one highlights.</p>
+  <div class="controls">
+    <label>Grain <input id="grain" type="range" min="0" max="0.2" step="0.005" value="0.07"></label>
+    <label>Glass <input id="glass" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <label>Dim on fire <input id="dim" type="checkbox" style="accent-color:#cfd6ff"></label>
+    <label>Calm zone <input id="calm" type="range" min="0" max="1" step="0.01" value="0.45"></label>
+    <label>Motion <input id="speed" type="range" min="0" max="3" step="0.05" value="1"></label>
+    <label>Title font
+      <span class="seg" id="fonts">
+        <button class="on" data-f="Fraunces">Fraunces</button>
+        <button data-f="Young Serif">Young Serif</button>
+        <button data-f="Instrument Serif">Instrument</button>
+      </span>
+    </label>
+    <button class="pill" id="fireAll">Fire all</button>
+    <button class="pill ghost" id="clearSel">Highlight on / off</button>
+  </div>
+</header>
+<main class="grid" id="grid" data-only="Cobalt print, Atlas, Light halo, Pastel aura"></main>
+<script type="module" src="./vibe-light.ts"></script>
+</body>
+</html>

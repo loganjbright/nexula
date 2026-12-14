@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexula · the synapse in ink, in 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:#e9e6df;color:#12141c;font-family:Inter,system-ui,sans-serif}
+header{max-width:1100px;margin:0 auto;padding:36px 24px 8px}
+.k{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:rgba(18,20,28,.5)}
+h1{font-family:Fraunces,serif;font-weight:400;font-size:44px;line-height:1.05;margin:10px 0 10px;letter-spacing:-.01em}
+header p{max-width:760px;color:rgba(18,20,28,.7);line-height:1.55;margin:0 0 8px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:18px 0 0}
+.pill{all:unset;cursor:pointer;padding:9px 16px;border-radius:999px;background:#12141c;color:#fff;font-size:13.5px;font-weight:600}
+.pill.ghost{background:none;border:1px solid rgba(18,20,28,.2);color:#12141c}
+.pair{max-width:1180px;margin:0 auto;padding:22px 24px 80px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;align-items:end}
+.desc{font-size:13px;line-height:1.45;color:rgba(18,20,28,.65);margin:0 0 12px;min-height:3.6em}
+.seg{display:flex;border:1px solid rgba(18,20,28,.15);border-radius:999px;padding:3px}
+.seg button{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;font-size:13px;color:rgba(18,20,28,.6)}
+.seg button.on{background:#12141c;color:#fff}
+.pill.ghost.on{background:#12141c;color:#fff}
+.lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:rgba(18,20,28,.5);margin:0 0 8px}
+.lbl b{color:#12141c;font-weight:500}
+.phone{position:relative;aspect-ratio:9/19;border-radius:34px;overflow:hidden;border:1px solid rgba(18,20,28,.12);box-shadow:0 30px 70px rgba(18,20,28,.16);user-select:none;touch-action:none}
+.phone > canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.phone .grain{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:.08}
+.top{position:absolute;left:0;right:0;top:0;padding:16px;pointer-events:none}
+.brand{font-family:var(--mono);font-size:10.5px;letter-spacing:.28em}
+.chip{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.55;margin-top:14px}
+.tags{position:absolute;inset:0;pointer-events:none}
+.tags span{position:absolute;transform:translate(-50%,-50%);font-family:var(--mono);font-size:7.5px;letter-spacing:.1em;text-transform:uppercase;color:#1f1f29;white-space:nowrap;opacity:.75;transition:opacity .3s}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;height:41%;display:flex;flex-direction:column;padding:14px 16px;border-radius:22px;background:rgba(255,255,255,.55);border:1px solid rgba(18,20,28,.08);backdrop-filter:blur(20px) saturate(1.2);-webkit-backdrop-filter:blur(20px) saturate(1.2)}
+.sheet .kk{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:rgba(18,20,28,.5)}
+.sheet h2{font-family:Fraunces,serif;font-weight:400;font-size:24px;line-height:1.05;margin:4px 0 6px}
+.sheet p{font-size:12.5px;line-height:1.45;color:rgba(18,20,28,.72);margin:0}
+.sheet .go{all:unset;cursor:pointer;margin-top:auto;text-align:center;padding:10px 0;border-radius:999px;background:#12141c;color:#fff;font-size:13px;font-weight:600}
+@media (max-width:900px){.pair{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px 10px 60px}.desc{font-size:11.5px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">Nexula · Level 3 · style test</div>
+  <h1>The synapse, in ink, still 3D.</h1>
+  <p>Three ways to handle the cut. Each is the synapse sliced through, so you see the membrane in section like the Lesson 2 close-up, in a real 3D scene. Drag to turn it; pinch or scroll to get closer. Fire to send a signal across.</p>
+  <p>The detail is painted onto the 3D shapes (lipid heads and tails on the cut faces, heads on the surfaces going back) rather than built from geometry, so it stays light enough for a phone. Not to scale: the membrane and vesicles are drawn bigger so you can read them.</p>
+  <div class="controls">
+    <span class="seg" id="look"><button data-look="ink">Ink</button><button data-look="inksoft">Soft</button></span>
+    <button class="pill" id="fire">Fire across the synapse</button>
+    <button class="pill ghost" id="spin">Spin</button>
+    <button class="pill ghost" id="reset">Reset view</button>
+  </div>
+</header>
+<main class="pair" id="pair"></main>
+<script type="module" src="./synapse-ink.ts"></script>
+</body>
+</html>

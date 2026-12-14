@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexula · vibe test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Young+Serif&family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--title:'Fraunces';--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:#07070a;color:#e9e9ee;font-family:Inter,system-ui,sans-serif}
+header{max-width:1320px;margin:0 auto;padding:36px 24px 8px}
+.k{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#8b8b96}
+h1{font-family:var(--title),serif;font-weight:400;font-size:44px;line-height:1.05;margin:10px 0 10px;letter-spacing:-.01em}
+header p{max-width:680px;color:#a9a9b4;line-height:1.55;margin:0}
+.controls{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:22px 0 0;padding:14px 16px;border:1px solid rgba(255,255,255,.08);border-radius:16px;background:rgba(255,255,255,.02)}
+.controls label{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8b8b96}
+.controls input[type=range]{accent-color:#cfd6ff;width:120px}
+.seg{display:flex;border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:3px}
+.seg button{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;font-size:13px;color:#9a9aa6}
+.seg button.on{background:#e9e9ee;color:#0a0a0d}
+.pill{all:unset;cursor:pointer;padding:9px 16px;border-radius:999px;background:#e9e9ee;color:#0a0a0d;font-size:13.5px;font-weight:600}
+.grid{max-width:1320px;margin:0 auto;padding:22px 24px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:28px}
+.opt{display:flex;flex-direction:column;gap:12px}
+.phone{position:relative;aspect-ratio:9/19;border-radius:34px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:#000;box-shadow:0 30px 80px rgba(0,0,0,.5);user-select:none;-webkit-user-select:none}
+.phone canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+.top{position:absolute;left:0;right:0;top:0;padding:18px 16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.brand{font-family:var(--mono);font-size:11px;letter-spacing:.28em;color:rgba(255,255,255,.85)}
+.chip{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.25);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:rgba(255,255,255,.8)}
+.sheet{position:absolute;left:10px;right:10px;bottom:10px;padding:16px 16px 14px;border-radius:24px;background:rgba(8,8,12,.5);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2)}
+.sheet .k{font-size:9.5px;color:rgba(255,255,255,.55)}
+.sheet h2{font-family:var(--title),serif;font-weight:400;font-size:30px;line-height:1.02;margin:6px 0 8px;letter-spacing:-.005em}
+.sheet p{font-size:13px;line-height:1.5;color:rgba(255,255,255,.72);margin:0 0 12px}
+.dyk{border-top:1px solid rgba(255,255,255,.09);padding-top:10px;margin-bottom:12px}
+.dyk p{margin:5px 0 0;font-size:12.5px;color:rgba(255,255,255,.65)}
+.row{display:flex;gap:8px}
+.row button{all:unset;cursor:pointer;flex:1;text-align:center;padding:10px 0;border-radius:999px;font-size:13px;font-weight:600}
+.row .fire{background:rgba(255,255,255,.92);color:#0a0a0d}
+.row .next{border:1px solid rgba(255,255,255,.18);color:rgba(255,255,255,.85)}
+.meta h3{font-family:var(--title),serif;font-weight:400;font-size:24px;margin:2px 0 4px}
+.meta p{margin:0;color:#a3a3ae;font-size:14px;line-height:1.5}
+.meta .k{color:#6f6f7a}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">Nexula · vibe test</div>
+  <h1>Which one feels like you?</h1>
+  <p>Four atmospheres around the same quiet interface. Each one has an axon running through it. Tap a phone (or “Fire a signal”) to send an impulse down it. Use the sliders to push the grain and motion around.</p>
+  <div class="controls">
+    <label>Grain <input id="grain" type="range" min="0" max="0.2" step="0.005" value="0.07"></label>
+    <label>Motion <input id="speed" type="range" min="0" max="3" step="0.05" value="1"></label>
+    <label>Title font
+      <span class="seg" id="fonts">
+        <button class="on" data-f="Fraunces">Fraunces</button>
+        <button data-f="Young Serif">Young Serif</button>
+        <button data-f="Instrument Serif">Instrument</button>
+      </span>
+    </label>
+    <button class="pill" id="fireAll">Fire all</button>
+  </div>
+</header>
+<main class="grid" id="grid"></main>
+
+<script>
+const OPTIONS = [
+  {name:'Deep current', tag:'A', chip:'LEVEL 1 · WHOLE NEURON',
+   notes:'Your blue fluid image. Slow, warped currents of navy and cream, with a white-hot signal. Calm and ethereal.'},
+  {name:'Light road', tag:'B', chip:'LEVEL 1 · WHOLE NEURON',
+   notes:'The glowing road with the star. Near-black space, and the axon itself is the light trail: iridescent fringe, star at the head.'},
+  {name:'Aura', tag:'C', chip:'LEVEL 1 · WHOLE NEURON',
+   notes:'The falling-figure image. Grainy psychedelic colour blooms drifting behind everything. The loudest of the four.'},
+  {name:'Quiet', tag:'D', chip:'LEVEL 1 · WHOLE NEURON',
+   notes:'Closest to NeuroLedger. Mostly black with a faint violet-teal haze. The brain is the only bright thing.'},
+];
+
+const VERT = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
+const FRAG = `
+precision highp float;
+uniform vec2 uRes; uniform float uTime; uniform float uPulse; uniform float uGrain; uniform int uStyle;
+
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){v+=a*n(p);p=m*p;a*=.5;}return v;}
+vec3 pal(float t){return .5+.5*cos(6.2832*(t+vec3(0.,.33,.67)));}
+
+void main(){
+  vec2 uv=gl_FragCoord.xy/uRes; float asp=uRes.x/uRes.y;
+  vec2 p=vec2(uv.x*asp,uv.y); float t=uTime;
+  vec3 col=vec3(0.);
+
+  if(uStyle==0){ // deep current
+    vec2 q=p*1.6;
+    vec2 a=vec2(fbm(q+t*.03),fbm(q+vec2(5.2,1.3)-t*.025));
+    vec2 b=vec2(fbm(q+3.5*a+vec2(1.7,9.2)+t*.05),fbm(q+3.5*a+vec2(8.3,2.8)-t*.04));
+    float f=fbm(q+3.8*b);
+    vec3 navy=vec3(.01,.03,.09), blue=vec3(.06,.26,.55), sky=vec3(.35,.62,.85), cream=vec3(.96,.92,.8);
+    col=mix(navy,blue,smoothstep(.25,.5,f));
+    col=mix(col,sky,smoothstep(.45,.62,f));
+    col=mix(col,cream,smoothstep(.58,.78,f*(.75+.5*length(b))));
+    col*=1.05;
+  } else if(uStyle==1){ // light road
+    col=mix(vec3(.004,.004,.01),vec3(.02,.03,.07),smoothstep(0.,1.,uv.y));
+    col+=vec3(.05,.07,.16)*fbm(p*2.+t*.02)*.6;
+    float s=h(floor(gl_FragCoord.xy*.5)); col+=step(.9975,s)*(.4+.6*sin(t*2.+s*90.))*vec3(.8,.85,1.);
+  } else if(uStyle==2){ // aura
+    col=vec3(.03,.015,.03);
+    vec3 cs[4]; cs[0]=vec3(1.,.45,.15); cs[1]=vec3(1.,.25,.6); cs[2]=vec3(.1,.8,.85); cs[3]=vec3(1.,.85,.3);
+    for(int i=0;i<4;i++){float fi=float(i);
+      vec2 c=vec2(asp*(.5+.45*sin(t*.11+fi*1.9)),.5+.42*cos(t*.09+fi*2.4));
+      vec2 dd=(p-c+.08*vec2(fbm(p*3.+fi),fbm(p*3.-fi)))*vec2(1.6,1.);
+      col+=cs[i]*exp(-dot(dd,dd)*14.)*1.3;}
+  } else { // quiet
+    float f=fbm(p*1.3+vec2(t*.015,-t*.01));
+    col=vec3(.012,.012,.02)+vec3(.24,.12,.42)*pow(f,3.)*.55+vec3(.04,.2,.22)*pow(fbm(p*2.-t*.01),4.)*.6;
+  }
+
+  // the axon: an S-curve running top to bottom
+  float k=4.6, A=.3*asp;
+  float px=asp*.5+A*sin(p.y*k+1.1);
+  float sl=A*k*cos(p.y*k+1.1);
+  float d=(p.x-px)/sqrt(1.+sl*sl);
+  float ad=abs(d);
+
+  float rest = uStyle==1 ? .5 : (uStyle==3 ? .32 : .22);
+  vec3 axC = uStyle==2 ? vec3(1.,.95,.9) : vec3(.75,.85,1.);
+  col+=axC*(exp(-ad*260.)*rest+exp(-ad*40.)*rest*.18);
+  // nodes of Ranvier glints
+  float seg=fract(p.y*8.+.5); float node=exp(-pow((seg-.5)*14.,2.));
+  col+=axC*node*exp(-ad*180.)*rest*.9;
+
+  // pulse travelling down
+  float head=1.12-uPulse*.75;
+  if(head>-.2){
+    float behind=p.y-head;
+    float trail=behind>0.?exp(-behind*(uStyle==1?2.2:3.6)):0.;
+    float w=mix(90.,30.,clamp(behind*2.,0.,1.));
+    float core=exp(-ad*w)*trail;
+    vec3 iri=pal(d*14.+p.y*.6+.55);
+    vec3 tc = uStyle==1 ? mix(vec3(1.),iri,smoothstep(.0,.025,ad))*1.4
+            : uStyle==0 ? mix(vec3(1.,.97,.9),vec3(.5,.75,1.),smoothstep(0.,.03,ad))
+            : uStyle==2 ? mix(vec3(1.),iri,.5)
+            : mix(vec3(.9,.85,1.),vec3(.6,.4,1.),smoothstep(0.,.03,ad));
+    col+=tc*core*1.6;
+    col+=tc*exp(-ad*12.)*trail*.12;
+    vec2 hp=vec2(asp*.5+A*sin(head*k+1.1),head);
+    vec2 r=p-hp;
+    float star=exp(-length(r)*38.)*2.+exp(-abs(r.x)*160.)*exp(-abs(r.y)*14.)+exp(-abs(r.y)*160.)*exp(-abs(r.x)*14.);
+    col+=vec3(1.,.98,.95)*star*1.2;
+  }
+
+  // vignette, tone, grain
+  col*=mix(.55,1.,smoothstep(1.1,.2,length((uv-.5)*vec2(1.,1.3))));
+  col=1.-exp(-col*1.35);
+  col+=(h(gl_FragCoord.xy+fract(t*7.3)*vec2(91.,37.))-.5)*uGrain*(uStyle==2?1.6:1.);
+  gl_FragColor=vec4(col,1.);
+}`;
+
+const state={grain:.07,speed:1};
+const views=[];
+
+function makeView(opt,i){
+  const el=document.createElement('section');el.className='opt';
+  el.innerHTML=`
+    <div class="phone">
+      <canvas></canvas>
+      <div class="top"><span class="brand">NEXULA</span><span class="chip">${opt.chip}</span></div>
+      <div class="sheet">
+        <div class="k">Structure 08 / 09</div>
+        <h2>Nodes of Ranvier</h2>
+        <p>Tiny gaps in the myelin. The signal leaps from one to the next instead of crawling along the whole axon.</p>
+        <div class="dyk"><div class="k">Did you know</div><p>Jumping node to node makes signals up to 100× faster.</p></div>
+        <div class="row"><button class="fire">Fire a signal</button><button class="next">Next →</button></div>
+      </div>
+    </div>
+    <div class="meta"><div class="k">Option ${opt.tag}</div><h3>${opt.name}</h3><p>${opt.notes}</p></div>`;
+  document.getElementById('grid').appendChild(el);
+
+  const cv=el.querySelector('canvas');
+  const gl=cv.getContext('webgl',{antialias:false,premultipliedAlpha:false});
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);
+    if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o;};
+  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VERT));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FRAG));
+  gl.linkProgram(pr);gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  const U=n=>gl.getUniformLocation(pr,n);
+  const v={gl,cv,u:{res:U('uRes'),time:U('uTime'),pulse:U('uPulse'),grain:U('uGrain'),style:U('uStyle')},
+    style:i,fireAt:-100,nextAuto:2+i*1.3};
+  const fire=()=>{v.fireAt=clock;};
+  cv.addEventListener('click',fire);
+  el.querySelector('.fire').addEventListener('click',fire);
+  views.push(v);v.fire=fire;
+}
+
+function resize(){
+  for(const v of views){
+    const r=v.cv.getBoundingClientRect(), s=Math.min(devicePixelRatio,2)*.6; // render below full res: lighter on phones, grain hides it
+    v.cv.width=Math.round(r.width*s);v.cv.height=Math.round(r.height*s);
+  }
+}
+
+let clock=0,last=performance.now();
+function frame(now){
+  const dt=Math.min((now-last)/1000,.1);last=now;clock+=dt;
+  for(const v of views){
+    if(clock>v.nextAuto){v.fireAt=clock;v.nextAuto=clock+6.5;}
+    const g=v.gl;g.viewport(0,0,v.cv.width,v.cv.height);
+    g.uniform2f(v.u.res,v.cv.width,v.cv.height);
+    g.uniform1f(v.u.time,clock*state.speed+v.style*17.);
+    g.uniform1f(v.u.pulse,clock-v.fireAt);
+    g.uniform1f(v.u.grain,state.grain);
+    g.uniform1i(v.u.style,v.style);
+    g.drawArrays(g.TRIANGLES,0,3);
+  }
+  requestAnimationFrame(frame);
+}
+
+OPTIONS.forEach(makeView);
+resize();addEventListener('resize',resize);
+requestAnimationFrame(frame);
+
+document.getElementById('grain').oninput=e=>state.grain=+e.target.value;
+document.getElementById('speed').oninput=e=>state.speed=+e.target.value;
+document.getElementById('fireAll').onclick=()=>views.forEach(v=>v.fire());
+document.querySelectorAll('#fonts button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#fonts button').forEach(x=>x.classList.toggle('on',x===b));
+  document.documentElement.style.setProperty('--title',`'${b.dataset.f}'`);
+});
+</script>
+</body>
+</html>

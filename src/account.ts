@@ -131,13 +131,13 @@ function formHtml(): string {
 }
 
 /** Card shown on the quiz results screen. */
-export function saveCardHtml(): string {
+export function saveCardHtml(pitch = 'Keep your scores and pick up where you left off, on any device.'): string {
   if (!account.available) return '';
   if (account.user) {
     return `<div class="acct-card saved"><span class="kicker">✓ Saved to your account</span><span class="acct-sub">${esc(account.user.email ?? '')}</span></div>`;
   }
   return `<div class="acct-card"><span class="kicker">Save your progress</span>
-    <b>Keep your scores and pick up where you left off, on any device.</b>${formHtml()}</div>`;
+    <b>${esc(pitch)}</b>${formHtml()}</div>`;
 }
 
 /** Small account line shown under the quiz topic picker. */

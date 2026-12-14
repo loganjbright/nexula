@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexula · matching the zoom to the neuron</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:#e9e6df;color:#12141c;font-family:Inter,system-ui,sans-serif}
+header{max-width:1320px;margin:0 auto;padding:36px 24px 8px}
+.k{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:rgba(18,20,28,.5)}
+h1{font-family:Fraunces,serif;font-weight:400;font-size:44px;line-height:1.05;margin:10px 0 10px;letter-spacing:-.01em}
+header p{max-width:760px;color:rgba(18,20,28,.7);line-height:1.55;margin:0}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:22px 0 0;padding:14px 16px;border:1px solid rgba(18,20,28,.1);border-radius:16px;background:rgba(255,255,255,.4)}
+.controls .lab{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(18,20,28,.5)}
+.seg{display:flex;border:1px solid rgba(18,20,28,.15);border-radius:999px;padding:3px}
+.seg button{all:unset;cursor:pointer;padding:6px 11px;border-radius:999px;font-size:13px;color:rgba(18,20,28,.6)}
+.seg button.on{background:#12141c;color:#fff}
+.pill{all:unset;cursor:pointer;padding:9px 16px;border-radius:999px;background:#12141c;color:#fff;font-size:13.5px;font-weight:600}
+.pill.ghost{background:none;border:1px solid rgba(18,20,28,.2);color:#12141c}
+.grid{max-width:1320px;margin:0 auto;padding:22px 24px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:30px}
+.opt{display:flex;flex-direction:column;gap:12px}
+.phone{position:relative;aspect-ratio:9/19;border-radius:34px;overflow:hidden;border:1px solid rgba(18,20,28,.12);box-shadow:0 30px 70px rgba(18,20,28,.16);user-select:none}
+.phone canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.top{position:absolute;left:0;right:0;top:0;padding:16px 16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.brand{font-family:var(--mono);font-size:10.5px;letter-spacing:.28em}
+.chip{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;opacity:.55;margin-top:14px}
+.cap{position:absolute;left:50%;top:62px;transform:translateX(-50%);white-space:nowrap;font-size:11.5px;font-weight:500;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.6);border:1px solid rgba(18,20,28,.08);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;height:41%;display:flex;flex-direction:column;padding:12px 14px 12px;border-radius:22px;background:rgba(255,255,255,.55);border:1px solid rgba(18,20,28,.08);backdrop-filter:blur(20px) saturate(1.2);-webkit-backdrop-filter:blur(20px) saturate(1.2)}
+.sheet canvas{position:static;width:100%;height:84px}
+.sheet .read{font-family:var(--mono);font-size:9.5px;color:rgba(18,20,28,.5);display:flex;gap:10px;margin:2px 0 8px}
+.sheet .read b{color:#12141c;font-weight:500}
+.sheet .kk{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:rgba(18,20,28,.5)}
+.sheet h2{font-family:Fraunces,serif;font-weight:400;font-size:22px;line-height:1.05;margin:3px 0 4px}
+.sheet p{font-size:12px;line-height:1.45;color:rgba(18,20,28,.72);margin:0}
+.sheet .go{all:unset;cursor:pointer;margin-top:auto;text-align:center;padding:9px 0;border-radius:999px;background:#12141c;color:#fff;font-size:12.5px;font-weight:600}
+.meta h3{font-family:Fraunces,serif;font-weight:400;font-size:24px;margin:2px 0 4px}
+.meta p{margin:0;color:rgba(18,20,28,.65);font-size:14px;line-height:1.5}
+
+.rows{max-width:1100px;margin:0 auto;padding:10px 24px 80px;display:flex;flex-direction:column;gap:56px}
+.row{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:28px;align-items:start}
+.row .about h2{font-family:Fraunces,serif;font-weight:400;font-size:30px;line-height:1.1;margin:6px 0 10px}
+.row .about p{color:rgba(18,20,28,.7);line-height:1.55;margin:0 0 10px;font-size:14.5px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,300px));gap:22px}
+.pair .lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:rgba(18,20,28,.5);margin:0 0 8px}
+.phone .neu{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.phone .blurbg{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:blur(2.5px);opacity:.75}
+.plate{position:absolute;left:10px;right:10px;top:88px;height:47%;border-radius:18px;overflow:hidden;background:#efe8d6;border:1px solid rgba(18,48,143,.25);box-shadow:0 18px 40px rgba(18,20,28,.18)}
+.plate canvas{position:absolute;left:0;right:0;bottom:0;top:22px;width:100%;height:calc(100% - 22px)}
+.plate .ph{position:absolute;left:12px;right:12px;top:7px;font-family:var(--mono);font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:#12308f;display:flex;justify-content:space-between}
+@media (max-width:760px){.row{grid-template-columns:1fr}.pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="k">Nexula · Lesson 2 · matching the zoom</div>
+  <h1>Same world, two scales.</h1>
+  <p>Each row is one way to make the membrane close-up feel like the same app as the neuron. Left: the neuron as you see it in Level 1. Right: what you'd land on after zooming into the axon. The test: do the two look like they came from the same place?</p>
+  <div class="controls">
+    <button class="pill" id="fire">Fire a spike</button>
+    <span class="lab">Freeze at</span>
+    <span class="seg" id="freeze">
+      <button data-f="rest">Rest</button><button data-f="rise">Rising</button><button data-f="peak">Peak</button><button data-f="fall">Falling</button><button data-f="under">Undershoot</button>
+    </span>
+  </div>
+</header>
+<main class="rows" id="rows"></main>
+<script type="module" src="./membrane-match.ts"></script>
+</body>
+</html>

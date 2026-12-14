@@ -102,6 +102,8 @@ export function getTopic(scope: string): TopicProgress | null { return store.top
 export function getResumable(): RoundState[] {
   return Object.values(store.topics).map(t => t.state).filter((s): s is RoundState => !!s && s.i > 0 && s.i < s.qs.length);
 }
+/** Every answer on this device (including ones pulled from the account), oldest first. */
+export function allAnswers(): readonly AnswerRec[] { return store.answers; }
 export function completedRounds(): number { return Object.values(store.topics).filter(t => t.completed_at).length; }
 
 /* ---------------- writes ---------------- */
