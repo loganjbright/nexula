@@ -14,6 +14,7 @@
  */
 import * as THREE from 'three';
 import type { PartId } from '../content/parts';
+import { fusionShape, SEC } from './fusion-shape';
 
 type V3 = THREE.Vector3;
 const V3 = THREE.Vector3;
@@ -80,24 +81,31 @@ const surfaceTex = (ink = false) => canvasTex(64, 110, g => {
 /* ---------- materials: lit, a pale rim instead of outlines, hazier with depth, and the app's highlights ---------- */
 interface Shared {
   rim: { value: THREE.Color }; rimK: { value: number }; haze: { value: THREE.Color }; hazeR: { value: THREE.Vector2 }; acc: { value: THREE.Color };
+  /** Where a vesicle is fusing, the presynaptic membrane gives way to the fusing patch: (x, z, radius, on). */
+  hole: { value: THREE.Vector4[] };
 }
 /** Per-material state the app drives every frame (part highlights and the level fade). */
 interface MatState { pid: PartId | null; base: number; front: boolean; u: { lit: { value: number }; dim: { value: number }; flash: { value: number } } }
 type InkMat = THREE.MeshStandardMaterial & { userData: { st: MatState } };
 
-function inkMat(S: Shared, all: InkMat[], pid: PartId | null, o: THREE.MeshStandardMaterialParameters, fadeTo?: string, front = false): InkMat {
+function inkMat(S: Shared, all: InkMat[], pid: PartId | null, o: THREE.MeshStandardMaterialParameters, fadeTo?: string, front = false, hole = false): InkMat {
   const m = new THREE.MeshStandardMaterial({ roughness: .62, metalness: 0, side: THREE.DoubleSide, ...o }) as InkMat;
   const u = { lit: { value: 0 }, dim: { value: 0 }, flash: { value: 0 } };
   m.userData.st = { pid, base: o.opacity ?? 1, front, u };
   const fade = { value: fadeTo ? lin(fadeTo) : new THREE.Color() };
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uRim: S.rim, uRimK: S.rimK, uHaze: S.haze, uHazeR: S.hazeR, uAcc: S.acc, uFadeTo: fade, uLit: u.lit, uDim: u.dim, uFlash: u.flash });
-    if (fadeTo) {
-      // the painted heads fade with distance from the cut, as the receding rows do in 2D (membranes sit untransformed in root)
-      sh.vertexShader = 'varying float vCutD;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCutD = abs(transformed.z);');
-      sh.fragmentShader = 'varying float vCutD; uniform vec3 uFadeTo;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, uFadeTo, smoothstep(.06, .5, vCutD));`);
+    Object.assign(sh.uniforms, { uRim: S.rim, uRimK: S.rimK, uHaze: S.haze, uHazeR: S.hazeR, uAcc: S.acc, uFadeTo: fade, uLit: u.lit, uDim: u.dim, uFlash: u.flash, uHole: S.hole });
+    if (fadeTo || hole) {
+      // membranes sit untransformed in root, so their own coordinates are synapse coordinates
+      sh.vertexShader = 'varying vec3 vLP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLP = transformed;');
+      sh.fragmentShader = 'varying vec3 vLP; uniform vec3 uFadeTo; uniform vec4 uHole[2];\n' + sh.fragmentShader;
     }
+    // the painted heads fade with distance from the cut, as the receding rows do in 2D
+    if (fadeTo) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, uFadeTo, smoothstep(.06, .5, abs(vLP.z)));`);
+    if (hole) sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        for (int i = 0; i < 2; i++) { vec4 hh = uHole[i];
+          if (hh.w > .5 && distance(vLP.xz, hh.xy) < hh.z && vLP.y > ${(CLEFT_TOP - .1).toFixed(3)} && vLP.y < ${(CLEFT_TOP + T + .1).toFixed(3)}) discard; }`);
     sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK; uniform vec3 uHaze; uniform vec2 uHazeR; uniform vec3 uAcc; uniform float uLit; uniform float uDim; uniform float uFlash;\n'
       + sh.fragmentShader.replace('#include <dithering_fragment>', `
       { gl_FragColor.rgb = sRGBTransferOETF(vec4(max(gl_FragColor.rgb, 0.0), 1.0)).rgb;   // the app outputs without conversion
@@ -108,7 +116,7 @@ function inkMat(S: Shared, all: InkMat[], pid: PartId | null, o: THREE.MeshStand
         gl_FragColor.rgb = mix(gl_FragColor.rgb, uAcc, clamp(uLit * .5 + uFlash * .6, 0.0, .8)); }
       #include <dithering_fragment>`);
   };
-  m.customProgramCacheKey = () => `syn-ink${fadeTo ? 'f' : ''}`;
+  m.customProgramCacheKey = () => `syn-ink${fadeTo ? 'f' : ''}${hole ? 'h' : ''}`;
   all.push(m);
   return m;
 }
@@ -172,7 +180,7 @@ export interface SynTag { pid: PartId; at: () => V3; inside: boolean }
 export function buildSynapse(lookId = 'ink') {
   const root = new THREE.Group();
   const mats: InkMat[] = [];
-  const S: Shared = { rim: { value: new THREE.Color() }, rimK: { value: .5 }, haze: { value: new THREE.Color('#f1edf1') }, hazeR: { value: new THREE.Vector2(6, 9.5) }, acc: { value: new THREE.Color('#ff3d8b') } };
+  const S: Shared = { rim: { value: new THREE.Color() }, rimK: { value: .5 }, haze: { value: new THREE.Color('#f1edf1') }, hazeR: { value: new THREE.Vector2(6, 9.5) }, acc: { value: new THREE.Color('#ff3d8b') }, hole: { value: [new THREE.Vector4(), new THREE.Vector4()] } };
   const tag = <O extends THREE.Object3D>(o: O, pid: PartId, extra: Record<string, unknown> = {}) => { o.traverse(c => { c.userData.part = pid; Object.assign(c.userData, extra); }); return o; };
   /** Everything that can be tapped (meshes and invisible proxies), each tagged with userData.part. */
   const pickables: THREE.Object3D[] = [];
@@ -191,8 +199,9 @@ export function buildSynapse(lookId = 'ink') {
   const cutTex = bilayerTex(), surfTex = surfaceTex(), inkTex = surfaceTex(true);
   const fronts: { m: InkMat; meshes: THREE.Mesh[] }[] = [];
   for (const [pid, prof] of [['pre', PRE], ['post', POST]] as const) {
-    const innerM = inkMat(S, mats, pid, { map: surfTex }, '#dbd9e6'), cutMat = inkMat(S, mats, pid, { map: cutTex, roughness: .8 });
-    const outerM = inkMat(S, mats, pid, { map: inkTex }, '#2f2f3a');
+    const hole = pid === 'pre';   // the terminal's membrane opens where a vesicle fuses
+    const innerM = inkMat(S, mats, pid, { map: surfTex }, '#dbd9e6', false, hole), cutMat = inkMat(S, mats, pid, { map: cutTex, roughness: .8 }, undefined, false, hole);
+    const outerM = inkMat(S, mats, pid, { map: inkTex }, '#2f2f3a', false, hole);
     const inP = prof.map(p => ({ ...inner(p), s: p.s }));
     const parts: THREE.Mesh[] = [new THREE.Mesh(halfLathe(prof), outerM), new THREE.Mesh(halfLathe(inP), innerM), new THREE.Mesh(cutRibbons(prof), cutMat)];
     const fo = inkMat(S, mats, pid, { map: inkTex, transparent: true, opacity: 0 }, '#2f2f3a', true), fi = inkMat(S, mats, pid, { map: surfTex, transparent: true, opacity: 0 }, '#dbd9e6', true);
@@ -242,7 +251,7 @@ export function buildSynapse(lookId = 'ink') {
   const lumM = inkMat(S, mats, 'vesicles', { color: lin(LUMEN) }), ringM = inkMat(S, mats, 'vesicles', { color: lin(RING), roughness: .5 });
   const ntGeo = new THREE.SphereGeometry(.024, 10, 8), ntM = inkMat(S, mats, 'nt', { color: lin(NT), emissive: lin(NT).multiplyScalar(.25) });
   const preIn = (y: number) => { let r = 0; for (const p of PRE) if (Math.abs(p.y - y) < .06 && p.r > r) r = p.r; return r - T; };
-  interface Ves { g: THREE.Group; home: V3; docked: boolean; fireT: number }
+  interface Ves { g: THREE.Group; home: V3; docked: boolean }
   const ves: Ves[] = [];
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const addVes = (p: V3, cut: boolean, docked: boolean) => {
@@ -251,11 +260,11 @@ export function buildSynapse(lookId = 'ink') {
     if (cut) {
       g.add(half(VR, vesM), half(VR - .035, lumM));
       const ring = new THREE.Mesh(new THREE.RingGeometry(VR - .035, VR, 32), ringM); ring.position.z = .004; g.add(ring);
-      for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(ntGeo, ntM); m.position.set((rnd() - .5) * .1, (rnd() - .5) * .1, -.02 - rnd() * .04); g.add(m); }
+      for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(ntGeo, ntM); m.position.set((rnd() - .5) * .1, (rnd() - .5) * .1, -.02 - rnd() * .04); m.userData.nt = true; g.add(m); }
     } else g.add(new THREE.Mesh(new THREE.SphereGeometry(VR, 24, 16), vesM));
     g.traverse(o => { o.castShadow = true; o.receiveShadow = true; });
     tag(g, 'vesicles', { inside: true }); root.add(g); g.traverse(o => { if ((o as THREE.Mesh).isMesh) pickables.push(o); });
-    ves.push({ g, home: p.clone(), docked, fireT: -99 });
+    ves.push({ g, home: p.clone(), docked });
   };
   const dockY = CLEFT_TOP + T + VR + .02;
   const fits = (p: V3) => !ves.some(v => v.home.distanceTo(p) < VR * 2.15);
@@ -286,48 +295,145 @@ export function buildSynapse(lookId = 'ink') {
   const pulse = new THREE.Mesh(new THREE.SphereGeometry(.15, 16, 12), new THREE.MeshBasicMaterial({ color: '#ff3d8b', transparent: true, depthWrite: false }));
   pulse.visible = false; pulse.renderOrder = 5; root.add(pulse);
 
+  /* vesicle fusion: where a docked vesicle fires, a patch of membrane takes over from the terminal's own and
+     runs the fusion shapes (fusion-shape.ts): a narrow pore opens and widens, then the vesicle flattens into the
+     membrane until the patch is flat again (Breckenridge & Almers 1987; Chernomordik & Kozlov 2008; Heuser et al. 1979). */
+  const RF = .22, TV = .035, RL0 = VR - TV, NP = SEC[0] + SEC[1] + SEC[2], PSEG = 40;
+  /** The terminal's outside face (the cleft side) at distance r from the axis. */
+  const ZONE = PRE.filter(p => p.y < -.05 && p.r < 1.2).sort((a, b) => a.r - b.r);
+  const preY = (r: number) => {
+    for (let i = 1; i < ZONE.length; i++) if (ZONE[i].r >= r) { const a = ZONE[i - 1], b = ZONE[i], k = (r - a.r) / ((b.r - a.r) || 1); return a.y + (b.y - a.y) * k; }
+    return ZONE[ZONE.length - 1].y;
+  };
+  /** Where the vesicle's centre is when it first touches the membrane (the shape at f = 0). */
+  const touchY = (y0: number) => { const b = .004, h = RL0 + Math.sqrt(RL0 * RL0 - b * b), rL = (b * b + h * h) / (2 * h); return y0 + .05 + .095 + h - rL; };
+  /** The fusion's progress s seconds after the vesicle touches: the pore opens (to f = .25), then the vesicle collapses. */
+  const fusionF = (s: number) => s < .3 ? .25 * smooth(0, .3, s) : .25 + .75 * smooth(.3, 1.4, s);
+  const FUSE_END = 1.5;
+  const geo = (n: number, idx: number[], uv: boolean, col: boolean) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+    if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+    if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+    g.setIndex(idx); return g;
+  };
+  const latheIdx: number[] = [];
+  for (let i = 0; i < NP - 1; i++) for (let j = 0; j < PSEG; j++) { const a = i * (PSEG + 1) + j, b = a + PSEG + 1; latheIdx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const ribIdx: number[] = [];
+  for (let k = 0; k < 2; k++) for (let i = 0; i < NP - 1; i++) { const a = k * NP * 2 + i * 2; ribIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  const CLEFT_FACE = lin('#34343f'), LUM = lin(LUMEN), VES_OUT = new THREE.Color(.05, .05, .065);
+  const patchM = {
+    out: inkMat(S, mats, 'vesicles', { vertexColors: true }),                       // the cleft face, running on into the vesicle's lumen
+    in: inkMat(S, mats, 'vesicles', { map: surfTex, vertexColors: true }),         // the cytoplasmic face, running on over the vesicle
+    cut: inkMat(S, mats, 'vesicles', { map: cutTex, roughness: .8 }),               // the cut through both, painted as bilayer
+  };
+  interface Patch { g: THREE.Group; out: THREE.Mesh; in: THREE.Mesh; cut: THREE.Mesh }
+  const patches: Patch[] = [0, 1].map(() => {
+    const g = new THREE.Group(); g.visible = false; root.add(g);
+    const out = new THREE.Mesh(geo(NP * (PSEG + 1), latheIdx, false, true), patchM.out);
+    const inn = new THREE.Mesh(geo(NP * (PSEG + 1), latheIdx, true, true), patchM.in);
+    const cut = new THREE.Mesh(geo(NP * 4, ribIdx, true, false), patchM.cut);
+    for (const m of [out, inn, cut]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); }
+    return { g, out, in: inn, cut };
+  });
+  function shapePatch(P: Patch, f: number, x0: number, y0: number) {
+    const sh = fusionShape(f, y0, RF, T, TV, RL0);
+    for (const [mesh, C, isIn] of [[P.out, sh.O, false], [P.in, sh.I, true]] as const) {
+      const pos = mesh.geometry.attributes.position as THREE.BufferAttribute, col = mesh.geometry.attributes.color as THREE.BufferAttribute;
+      const uv = mesh.geometry.attributes.uv as THREE.BufferAttribute | undefined;
+      let sArc = 0;
+      for (let i = 0; i < NP; i++) {
+        const [r, y] = C[i]; if (i) sArc += Math.hypot(r - C[i - 1][0], y - C[i - 1][1]);
+        const k = sh.arc[i], c = isIn ? new THREE.Color(1, 1, 1).lerp(VES_OUT, k) : CLEFT_FACE.clone().lerp(LUM, k);
+        for (let j = 0; j <= PSEG; j++) {
+          const ph = Math.PI / 2 + Math.PI * j / PSEG, n = i * (PSEG + 1) + j;
+          pos.setXYZ(n, x0 + r * Math.sin(ph), y, r * Math.cos(ph)); col.setXYZ(n, c.r, c.g, c.b);
+          if (uv) uv.setXY(n, (ph - Math.PI) * r / SP, sArc / (SP * 110 / 64));
+        }
+      }
+      pos.needsUpdate = col.needsUpdate = true; if (uv) uv.needsUpdate = true; mesh.geometry.computeVertexNormals();
+    }
+    const pos = P.cut.geometry.attributes.position as THREE.BufferAttribute, uv = P.cut.geometry.attributes.uv as THREE.BufferAttribute;
+    let sArc = 0;
+    for (let i = 0; i < NP; i++) {
+      if (i) sArc += Math.hypot(sh.O[i][0] - sh.O[i - 1][0], sh.O[i][1] - sh.O[i - 1][1]);
+      for (let k = 0; k < 2; k++) {
+        const side = k ? -1 : 1, n = k * NP * 2 + i * 2;
+        pos.setXYZ(n, x0 + side * sh.O[i][0], sh.O[i][1], .001); pos.setXYZ(n + 1, x0 + side * sh.I[i][0], sh.I[i][1], .001);
+        uv.setXY(n, sArc / SP, 0); uv.setXY(n + 1, sArc / SP, 1);
+      }
+    }
+    pos.needsUpdate = uv.needsUpdate = true; P.cut.geometry.computeVertexNormals();
+  }
+
   /* firing, timed in seconds from the signal reaching the terminal (the app's captions run on the same clock):
-     .7 Ca²⁺ in through the channels · 1.35 docked vesicles fuse · 1.65 transmitter crosses to the receptors
-     · 3.6 some is taken back up through the transporters, the rest drifts off */
+     .7 Ca²⁺ in through the channels · 1.35 two docked vesicles touch the membrane and fuse; the transmitter
+     spills out through the widening pore and crosses to the receptors · 3.6 some is taken back up through the
+     transporters, the rest drifts off · 3.9 the vesicles re-form */
   const caGeo = new THREE.SphereGeometry(.03, 10, 8), caM = inkMat(S, mats, null, { color: lin(CA), emissive: lin(CA).multiplyScalar(.2) });
-  interface Fly { m: THREE.Mesh; keys: [number, V3][]; fade: number }
+  interface Fly { m: THREE.Mesh; keys: [number, V3][]; fade: number; pop: boolean }
   const flies: Fly[] = [];
   const caps = proteins.filter(p => p.kind === 'ca'), recs = proteins.filter(p => p.kind === 'rec'), reus = proteins.filter(p => p.kind === 'reu');
   const pick = <A,>(a: A[]) => a[Math.floor(Math.random() * a.length)];
   let fireT = -99;
+  interface Fuse { v: Ves; P: Patch; x0: number; y0: number; tf: number; slot: number }
+  const fusing: Fuse[] = [];
   const clearFlies = () => { for (const f of flies) root.remove(f.m); flies.length = 0; };
+  const TOUCH = 1.35, REFORM = 3.9;
   function fire(t: number) {
-    clearFlies(); fireT = t;
+    stopFire(); fireT = t;
     for (const p of caps) for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(caGeo, caM); root.add(m);
       const jit = () => new V3((Math.random() - .5) * .2, 0, (Math.random() - .5) * .2);
       const out = p.pos.clone().addScaledVector(p.n, .25).add(jit()), inn = p.pos.clone().addScaledVector(p.n, -.3).add(jit()).add(new V3(0, .05 + Math.random() * .15, 0));
       const t0 = t + .7 + i * .08;
-      flies.push({ m, keys: [[t0, out], [t0 + .3, p.pos.clone().addScaledVector(p.n, .06)], [t0 + .6, p.pos.clone().addScaledVector(p.n, -.06)], [t0 + .9, inn]], fade: 0 });
+      flies.push({ m, keys: [[t0, out], [t0 + .3, p.pos.clone().addScaledVector(p.n, .06)], [t0 + .6, p.pos.clone().addScaledVector(p.n, -.06)], [t0 + .9, inn]], fade: 0, pop: true });
     }
-    // release from the two docked vesicles nearest the middle of the cut
+    // the two docked vesicles nearest the middle of the cut fuse
     const ready = ves.filter(v => v.docked).sort((a, b) => Math.abs(a.home.x) - Math.abs(b.home.x)).slice(0, 2);
-    for (const v of ready) {
-      v.fireT = t + .65;
-      for (let i = 0; i < 9; i++) {
+    ready.forEach((v, slot) => {
+      const x0 = v.home.x, y0 = preY(Math.abs(x0)), tf = t + TOUCH + slot * .12, drop = touchY(y0) - v.home.y;
+      fusing.push({ v, P: patches[slot], x0, y0, tf, slot });
+      // the transmitter inside: where the halved vesicle shows it, and a few more, all in the lumen
+      const inside = v.g.children.filter(c => c.userData.nt).map(c => c.position.clone());
+      while (inside.length < 9) { const a = Math.random() * Math.PI * 2, r = Math.random() * .055; inside.push(new V3(r * Math.cos(a), r * Math.sin(a), -.02 - Math.random() * .04)); }
+      inside.forEach((q, i) => {
         const m = new THREE.Mesh(ntGeo, ntM); root.add(m); m.visible = false;
-        const start = new V3(v.home.x, CLEFT_TOP - .02, -.02 - Math.random() * .05);
+        const p0 = v.home.clone().add(q).setY(v.home.y + drop + q.y);
+        const neck = new V3(x0 + q.x * .4, y0 + .07, q.z);                              // gathering at the pore
+        const out = new V3(x0 + q.x * .8, y0 - .07, q.z - .02);                         // through it, into the cleft
         const rec = pick(recs), at = rec.pos.clone().addScaledVector(rec.n, .23);
-        const mid = start.clone().lerp(at, .5).add(new V3((Math.random() - .5) * .3, 0, -.05 - Math.random() * .2)); mid.y = CLEFT_Y;
-        const t0 = t + 1.6 + Math.random() * .25, t1 = t0 + .9 + Math.random() * .3;
-        const keys: [number, V3][] = [[t0, start], [(t0 + t1) / 2, mid], [t1, at], [t + 3.6 + Math.random() * .2, at.clone()]];
+        const mid = out.clone().lerp(at, .5).add(new V3((Math.random() - .5) * .3, 0, -.05 - Math.random() * .15)); mid.y = CLEFT_Y;
+        const tn = tf + .28 + i * .025, to = tn + .25, t1 = to + .7 + Math.random() * .25;
+        const keys: [number, V3][] = [[tf, p0], [tn, neck], [to, out], [(to + t1) / 2, mid], [t1, at], [t + 3.6 + Math.random() * .2, at.clone()]];
         if (i % 2 === 0) {
           // back up into the terminal through a transporter
           const reu = pick(reus), mouth = reu.pos.clone().addScaledVector(reu.n, .12), inn = reu.pos.clone().addScaledVector(reu.n, -.3);
-          const k3 = keys[3][0]; keys.push([k3 + .6, mouth], [k3 + 1.0, inn]);
-          flies.push({ m, keys, fade: 0 });
-        } else flies.push({ m, keys, fade: .8 });
-      }
-    }
+          const k5 = keys[5][0]; keys.push([k5 + .6, mouth], [k5 + 1.0, inn]);
+          flies.push({ m, keys, fade: 0, pop: false });
+        } else flies.push({ m, keys, fade: .8, pop: false });
+      });
+    });
   }
   function stopFire() {
-    clearFlies(); fireT = -99; pulse.visible = false;
-    for (const v of ves) { v.fireT = -99; v.g.position.copy(v.home); v.g.scale.setScalar(1); }
+    clearFlies(); fireT = -99; pulse.visible = false; fusing.length = 0;
+    for (const P of patches) P.g.visible = false;
+    for (const h of S.hole.value) h.w = 0;
+    for (const v of ves) { v.g.position.copy(v.home); v.g.scale.setScalar(1); v.g.visible = true; }
+  }
+  function updateFusion(t: number) {
+    for (const F of fusing) {
+      const s = t - F.tf, v = F.v, hole = S.hole.value[F.slot];
+      // before: the vesicle moves the last little way down to touch the membrane
+      const drop = touchY(F.y0) - v.home.y;
+      v.g.visible = s < 0 || t >= fireT + REFORM;
+      if (s < 0) v.g.position.copy(v.home).y += drop * smooth(-.25, 0, s);
+      else if (t >= fireT + REFORM) { const k = smooth(REFORM, REFORM + .8, t - fireT); v.g.position.copy(v.home); v.g.scale.setScalar(Math.max(.001, k)); }
+      // during: the patch takes over from the membrane and runs the fusion
+      const on = s >= 0 && s <= FUSE_END;
+      F.P.g.visible = on; hole.set(F.x0, 0, RF, on ? 1 : 0);
+      if (on) shapePatch(F.P, fusionF(s), F.x0, F.y0);
+    }
   }
 
   /* looks */
@@ -370,13 +476,7 @@ export function buildSynapse(lookId = 'ink') {
     const since = t - fireT;
     pulse.visible = since >= 0 && since < .75;
     if (pulse.visible) { pulse.position.set(0, 3.1 - 2.2 * smooth(0, .7, since), -.05); (pulse.material as THREE.MeshBasicMaterial).opacity = .9 * Math.min(1, (.75 - since) * 6) * opAll; }
-    // fired vesicles sink, fuse and come back
-    for (const v of ves) {
-      const s = t - v.fireT; if (s < 0 || s > 5) continue;
-      const k = s < .7 ? 0 : s < 1.1 ? (s - .7) / .4 : s < 3.6 ? 1 : s < 4.6 ? 1 - (s - 3.6) : 0;
-      v.g.position.copy(v.home).y -= (s > .5 && s < 4.6 ? Math.min(1, (s - .5) / .3) : 0) * .03;
-      v.g.scale.setScalar(Math.max(.001, 1 - k));
-    }
+    updateFusion(t);
     for (let i = flies.length - 1; i >= 0; i--) {
       const f = flies[i], K = f.keys, end = K[K.length - 1][0];
       if (t < K[0][0]) { f.m.visible = false; continue; }
@@ -385,7 +485,7 @@ export function buildSynapse(lookId = 'ink') {
       let j = 0; while (j < K.length - 2 && t >= K[j + 1][0]) j++;
       const e = Math.min(1, (t - K[j][0]) / ((K[j + 1][0] - K[j][0]) || 1));
       f.m.position.lerpVectors(K[j][1], K[j + 1][1], e * e * (3 - 2 * e));
-      const grow = Math.min(1, (t - K[0][0]) * 10), shrink = f.fade ? Math.max(0, 1 - Math.max(0, t - end) / f.fade) : Math.min(1, (end - t) * 6);
+      const grow = f.pop ? Math.min(1, (t - K[0][0]) * 10) : 1, shrink = f.fade ? Math.max(0, 1 - Math.max(0, t - end) / f.fade) : Math.min(1, (end - t) * 6);
       f.m.scale.setScalar(Math.max(.001, Math.min(grow, shrink)));
     }
     return heal;

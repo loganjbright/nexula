@@ -99,6 +99,19 @@ export const SOURCES: Source[] = [
   { id: 'nobel1963', kind: 'web', short: 'Nobel Prize 1963', authors: 'The Nobel Foundation', year: 1963,
     title: 'The Nobel Prize in Physiology or Medicine 1963: Eccles, Hodgkin, Huxley', where: 'nobelprize.org',
     url: 'https://www.nobelprize.org/prizes/medicine/1963/summary/' },
+  // the synapse (Level 3): how a vesicle fuses with the membrane to release its transmitter
+  { id: 'heuser1979', kind: 'paper', short: 'Heuser et al. 1979', authors: 'Heuser JE, Reese TS, Dennis MJ, Jan Y, Jan L, Evans L', year: 1979,
+    title: 'Synaptic vesicle exocytosis captured by quick freezing and correlated with quantal transmitter release',
+    where: 'J Cell Biol 81(2):275–300', doi: '10.1083/jcb.81.2.275', free: 'https://rupress.org/jcb/article/81/2/275/19036/',
+    note: 'Nerve terminals frozen mid-release: vesicles caught opening into the membrane, one per quantum released. The shapes the fusing vesicles go through.' },
+  { id: 'ba1987', kind: 'paper', short: 'Breckenridge & Almers 1987', authors: 'Breckenridge LJ, Almers W', year: 1987,
+    title: 'Currents through the fusion pore that forms during exocytosis of a secretory vesicle',
+    where: 'Nature 328:814–817', doi: '10.1038/328814a0',
+    note: 'Release starts through a narrow fusion pore that then widens.' },
+  { id: 'ck2008', kind: 'review', short: 'Chernomordik & Kozlov 2008', authors: 'Chernomordik LV, Kozlov MM', year: 2008,
+    title: 'Mechanics of membrane fusion', where: 'Nat Struct Mol Biol 15(7):675–683', doi: '10.1038/nsmb.1455',
+    free: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2548310/',
+    note: 'How two membranes merge and the pore between them opens and expands.' },
 ];
 
 export const SRC: Record<string, Source> = Object.fromEntries(SOURCES.map(s => [s.id, s]));

@@ -354,6 +354,7 @@ function resize() {
   if (c <= h / 2) { y0 = h - 2 * c; F = h + y0; } else { y0 = 0; F = 2 * c; }
   layout.F = F; layout.Fw = w + layout.rx; camera.aspect = layout.Fw / F; camera.setViewOffset(layout.Fw, F, layout.rx, y0, w, h);
   camera.updateProjectionMatrix(); computeOverview();
+  SYN.setScale(SYN_K, distFor(1.5 * SYN_K, 1.35 * SYN_K) * 1.2);
   membrane.resize({ w, h, right: layout.rx, top: layout.top + (wide ? 40 : 14), bottom: h - layout.ry - (wide ? 16 : 8) });
   if (state.mode === 'explore' && ap.active) startDive(0);
   else if (state.mode === 'explore' && !state.selected) { if (state.level > 1) goLevel(.01); else snapOverview(); }
@@ -442,7 +443,10 @@ function listFor(): PartId[] { return state.level === 3 ? L3 : state.level === 2
 function camDir() { return camera.position.clone().sub(controls.target).normalize().add(ov.dir).normalize(); }
 function goInside(dur?: number) { world.updateMatrixWorld(true); flyTo(body.localToWorld(new V3(0, 0, 0)), distFor(.78, .78) * 1.35, camDir(), dur); }
 /** Straight on to the cut, a little from above, as in the prototype. */
-function goSynapse(dur?: number) { placeSynapse(); flyTo(SYN.root.localToWorld(SYN_TGT.clone()), distFor(1.5 * SYN_K, 1.35 * SYN_K) * 1.2, SYN_DIR, dur); }
+function goSynapse(dur?: number) {
+  placeSynapse(); const d = distFor(1.5 * SYN_K, 1.35 * SYN_K) * 1.2;
+  SYN.setScale(SYN_K, d); flyTo(SYN.root.localToWorld(SYN_TGT.clone()), d, SYN_DIR, dur);
+}
 function goLevel(dur?: number) { if (state.level === 3) goSynapse(dur); else if (state.level === 2) goInside(dur); else goOverview(dur); }
 function levelOf(id: PartId): Level { if (L3.includes(id)) return 3; if (state.level === 2 && L2.includes(id)) return 2; return L1.includes(id) ? 1 : 2; }
 function select(id: PartId) { const lv = levelOf(id); if (lv !== state.level) stopAllFire(); state.level = lv; state.selected = id; focusPart(id); render(); }
@@ -860,7 +864,7 @@ function updateSynFire(now: number) {
   if (t >= .55 && t < .95) P.pre.flash = Math.max(P.pre.flash, .5);
   if (t >= .7 && !sfire.ca) { sfire.ca = true; P.cachan.flash = 1; }
   if (t >= 1.35 && !sfire.nt) { sfire.nt = true; P.vesicles.flash = .8; }
-  if (t >= 2.5 && t < 3.6) P.receptors.flash = Math.max(P.receptors.flash, .9);
+  if (t >= 2.6 && t < 3.6) P.receptors.flash = Math.max(P.receptors.flash, .9);
   if (t >= 2.9 && t < 3.6) P.post.flash = Math.max(P.post.flash, .6 * Math.sin(Math.PI * (t - 2.9) / .7));
   if (t >= 4.1 && t < 4.7) P.reuptake.flash = Math.max(P.reuptake.flash, 1);
   if (t > 5.4) { stopSynFire(); if (state.mode === 'explore') render(); }

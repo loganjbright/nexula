@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { auraBg } from './membrane-draw';
-import { fusionShape, SEC } from './fusion-shape';
+import { fusionShape, SEC } from '../src/scene/fusion-shape';
 
 /* ---------- the two looks (same as the Lesson 2 membrane) ---------- */
 type Kind = 'ca' | 'rec' | 'reu';
