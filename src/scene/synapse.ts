@@ -204,7 +204,7 @@ export function buildSynapse(lookId = 'ink') {
     const outerM = inkMat(S, mats, pid, { map: inkTex }, '#2f2f3a', false, hole);
     const inP = prof.map(p => ({ ...inner(p), s: p.s }));
     const parts: THREE.Mesh[] = [new THREE.Mesh(halfLathe(prof), outerM), new THREE.Mesh(halfLathe(inP), innerM), new THREE.Mesh(cutRibbons(prof), cutMat)];
-    const fo = inkMat(S, mats, pid, { map: inkTex, transparent: true, opacity: 0 }, '#2f2f3a', true), fi = inkMat(S, mats, pid, { map: surfTex, transparent: true, opacity: 0 }, '#dbd9e6', true);
+    const fo = inkMat(S, mats, pid, { map: inkTex, transparent: true, opacity: 0 }, '#2f2f3a', true, hole), fi = inkMat(S, mats, pid, { map: surfTex, transparent: true, opacity: 0 }, '#dbd9e6', true, hole);
     const a = new THREE.Mesh(halfLathe(prof, -Math.PI / 2), fo), b = new THREE.Mesh(halfLathe(inP, -Math.PI / 2), fi);
     a.renderOrder = 3; b.renderOrder = 2; tag(a, pid, { healOnly: true }); tag(b, pid, { healOnly: true });
     // close off the cut ends of the axon and the spine neck, so from above or below there's no hole
@@ -345,19 +345,26 @@ export function buildSynapse(lookId = 'ink') {
     out: inkMat(S, mats, 'vesicles', { vertexColors: true }),                       // the cleft face, running on into the vesicle's lumen
     in: inkMat(S, mats, 'vesicles', { map: surfTex, vertexColors: true }),         // the cytoplasmic face, running on over the vesicle
     cut: inkMat(S, mats, 'vesicles', { map: cutTex, roughness: .8 }),               // the cut through both, painted as bilayer
+    // the front halves, shown as the cut heals (the fusing vesicles sit on the cut, so they open all the way round)
+    outF: inkMat(S, mats, 'vesicles', { vertexColors: true, transparent: true, opacity: 0 }, undefined, true),
+    inF: inkMat(S, mats, 'vesicles', { map: surfTex, vertexColors: true, transparent: true, opacity: 0 }, undefined, true),
   };
-  interface Patch { g: THREE.Group; out: THREE.Mesh; in: THREE.Mesh; cut: THREE.Mesh }
+  interface Patch { g: THREE.Group; out: THREE.Mesh; in: THREE.Mesh; cut: THREE.Mesh; outF: THREE.Mesh; inF: THREE.Mesh }
   const patches: Patch[] = [0, 1].map(() => {
     const g = new THREE.Group(); g.visible = false; root.add(g);
     const out = new THREE.Mesh(geo(NP * (PSEG + 1), latheIdx, false, true), patchM.out);
     const inn = new THREE.Mesh(geo(NP * (PSEG + 1), latheIdx, true, true), patchM.in);
     const cut = new THREE.Mesh(geo(NP * 4, ribIdx, true, false), patchM.cut);
-    for (const m of [out, inn, cut]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); }
-    return { g, out, in: inn, cut };
+    const outF = new THREE.Mesh(geo(NP * (PSEG + 1), latheIdx, false, true), patchM.outF);
+    const inF = new THREE.Mesh(geo(NP * (PSEG + 1), latheIdx, true, true), patchM.inF);
+    outF.renderOrder = 3; inF.renderOrder = 2;
+    for (const m of [out, inn, cut, outF, inF]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); }
+    return { g, out, in: inn, cut, outF, inF };
   });
   function shapePatch(P: Patch, f: number, x0: number, y0: number) {
     const sh = fusionShape(f, y0, RF, T, TV, RL0);
-    for (const [mesh, C, isIn] of [[P.out, sh.O, false], [P.in, sh.I, true]] as const) {
+    for (const [mesh, C, isIn, ph0] of [[P.out, sh.O, false, Math.PI / 2], [P.in, sh.I, true, Math.PI / 2], [P.outF, sh.O, false, -Math.PI / 2], [P.inF, sh.I, true, -Math.PI / 2]] as const) {
+      if (ph0 < 0 && !(P.outF.visible = P.inF.visible = heal > .01)) continue;
       const pos = mesh.geometry.attributes.position as THREE.BufferAttribute, col = mesh.geometry.attributes.color as THREE.BufferAttribute;
       const uv = mesh.geometry.attributes.uv as THREE.BufferAttribute | undefined;
       let sArc = 0;
@@ -365,7 +372,7 @@ export function buildSynapse(lookId = 'ink') {
         const [r, y] = C[i]; if (i) sArc += Math.hypot(r - C[i - 1][0], y - C[i - 1][1]);
         const k = sh.arc[i], c = isIn ? new THREE.Color(1, 1, 1).lerp(VES_OUT, k) : CLEFT_FACE.clone().lerp(LUM, k);
         for (let j = 0; j <= PSEG; j++) {
-          const ph = Math.PI / 2 + Math.PI * j / PSEG, n = i * (PSEG + 1) + j;
+          const ph = ph0 + Math.PI * j / PSEG, n = i * (PSEG + 1) + j;
           pos.setXYZ(n, x0 + r * Math.sin(ph), y, r * Math.cos(ph)); col.setXYZ(n, c.r, c.g, c.b);
           if (uv) uv.setXY(n, (ph - Math.PI) * r / SP, sArc / (SP * 110 / 64));
         }
@@ -390,7 +397,14 @@ export function buildSynapse(lookId = 'ink') {
      spills out through the widening pore and crosses to the receptors · 3.6 some is taken back up through the
      transporters, the rest drifts off · 3.9 the vesicles re-form */
   const caGeo = new THREE.SphereGeometry(.03, 10, 8), caM = inkMat(S, mats, null, { color: lin(CA), emissive: lin(CA).multiplyScalar(.2) });
-  interface Fly { m: THREE.Mesh; keys: [number, V3][]; fade: number; pop: boolean }
+  const caFrontM = inkMat(S, mats, null, { color: lin(CA), emissive: lin(CA).multiplyScalar(.2), transparent: true, opacity: 0 }, undefined, true);
+  interface Fly { m: THREE.Mesh; keys: [number, V3][]; fade: number; pop: boolean; front?: boolean }
+  /** Add a flight, and its mirror image in the front half (the front half's proteins mirror the back's), seen once the cut heals. */
+  const addFly = (f: Fly) => {
+    flies.push(f);
+    const m = new THREE.Mesh(f.m.geometry, f.m.material === caM ? caFrontM : ntFrontM); m.visible = false; root.add(m);
+    flies.push({ ...f, m, front: true, keys: f.keys.map(([t, p]) => [t, p.clone().setZ(-p.z)] as [number, V3]) });
+  };
   const flies: Fly[] = [];
   const caps = proteins.filter(p => p.kind === 'ca'), recs = proteins.filter(p => p.kind === 'rec'), reus = proteins.filter(p => p.kind === 'reu');
   const pick = <A,>(a: A[]) => a[Math.floor(Math.random() * a.length)];
@@ -406,7 +420,7 @@ export function buildSynapse(lookId = 'ink') {
       const jit = () => new V3((Math.random() - .5) * .2, 0, (Math.random() - .5) * .2);
       const out = p.pos.clone().addScaledVector(p.n, .25).add(jit()), inn = p.pos.clone().addScaledVector(p.n, -.3).add(jit()).add(new V3(0, .05 + Math.random() * .15, 0));
       const t0 = t + .7 + i * .08;
-      flies.push({ m, keys: [[t0, out], [t0 + .3, p.pos.clone().addScaledVector(p.n, .06)], [t0 + .6, p.pos.clone().addScaledVector(p.n, -.06)], [t0 + .9, inn]], fade: 0, pop: true });
+      addFly({ m, keys: [[t0, out], [t0 + .3, p.pos.clone().addScaledVector(p.n, .06)], [t0 + .6, p.pos.clone().addScaledVector(p.n, -.06)], [t0 + .9, inn]], fade: 0, pop: true });
     }
     // the two docked vesicles nearest the middle of the cut fuse
     const ready = ves.filter(v => v.docked).sort((a, b) => Math.abs(a.home.x) - Math.abs(b.home.x)).slice(0, 2);
@@ -429,8 +443,8 @@ export function buildSynapse(lookId = 'ink') {
           // back up into the terminal through a transporter
           const reu = pick(reus), mouth = reu.pos.clone().addScaledVector(reu.n, .12), inn = reu.pos.clone().addScaledVector(reu.n, -.3);
           const k5 = keys[5][0]; keys.push([k5 + .6, mouth], [k5 + 1.0, inn]);
-          flies.push({ m, keys, fade: 0, pop: false });
-        } else flies.push({ m, keys, fade: .8, pop: false });
+          addFly({ m, keys, fade: 0, pop: false });
+        } else addFly({ m, keys, fade: .8, pop: false });
       });
     });
   }
@@ -501,7 +515,7 @@ export function buildSynapse(lookId = 'ink') {
       const f = flies[i], K = f.keys, end = K[K.length - 1][0];
       if (t < K[0][0]) { f.m.visible = false; continue; }
       if (t >= end + f.fade) { root.remove(f.m); flies.splice(i, 1); continue; }
-      f.m.visible = true;
+      f.m.visible = !f.front || heal > .01;
       let j = 0; while (j < K.length - 2 && t >= K[j + 1][0]) j++;
       const e = Math.min(1, (t - K[j][0]) / ((K[j + 1][0] - K[j][0]) || 1));
       f.m.position.lerpVectors(K[j][1], K[j + 1][1], e * e * (3 - 2 * e));

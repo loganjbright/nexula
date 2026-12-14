@@ -996,4 +996,4 @@ resize(); snapOverview(); render(); loop();
 const ld = $('loading'); setTimeout(() => { ld.style.opacity = '0'; setTimeout(() => ld.remove(), 700); }, 150);
 
 // Debug / test hook.
-(window as unknown as { __nexula: unknown }).__nexula = { state, P, SYN, select, setMode, triggerFire, triggerSynFire, answer, enterInside, exitInside, addSynapse, enterSynapse, startQuiz, resumeQuiz, account, camera, renderer, applyTheme, THEMES, rc, enterLesson, ap, dive };
+(window as unknown as { __nexula: unknown }).__nexula = { state, P, SYN, controls, select, setMode, triggerFire, triggerSynFire, answer, enterInside, exitInside, addSynapse, enterSynapse, startQuiz, resumeQuiz, account, camera, renderer, applyTheme, THEMES, rc, enterLesson, ap, dive };
