@@ -23,6 +23,8 @@ npm run build    # type-check + production build to dist/
 
 - `src/content/parts.ts` – all learning content (parts, levels, quiz topics, animation captions). Pure data.
 - `src/lib/util.ts` – seeded RNG, easing, geometry helpers.
+- `src/home.ts`, `src/home.css` – home screen (shown at `/`). Screens have their own links: `#explore`, `#cell`, `#action-potential`, `#synapse`, `#quiz`, `#recall`.
+- `src/assets/home/` – the home cards' pictures, one per theme, captured from the app. Recapture if the synapse or cell body changes look.
 - `src/main.ts` – scene construction, picking, explore/quiz UI, animations, render loop.
 - `src/progress.ts`, `src/account.ts`, `src/lib/supabase.ts` – progress tracking, sync and sign-in.
 - `privacy.html` – privacy policy (draft; needs review and a contact email).

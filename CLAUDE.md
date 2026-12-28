@@ -32,6 +32,8 @@ Key code concepts to keep:
 - **Graphics polish comes later.** Get the content and functionality right first.
 - **Adaptive or spaced-repetition quizzing comes later.** The per-answer data should support it when it's built.
 
+- **Home screen (28 Dec 2026):** layout 1, "The classic", is built into the app. Layouts 5 ("Down the axon") and 6 ("The index") are Logan's saved alternatives; all eight are in `prototype/home-layouts.html`.
+
 ## Planned structure: Module 1, The Neuron
 
 Three lessons. Each one runs **guided tour → explore → quiz**, and passing the quiz unlocks the next lesson.
@@ -39,7 +41,7 @@ Three lessons. Each one runs **guided tour → explore → quiz**, and passing t
 2. **The action potential.** Not built yet. Cover resting potential, sodium and potassium channels, threshold, depolarisation and repolarisation, the refractory period and the sodium-potassium pump. Show a live voltage-over-time graph synced to the 3D animation.
 3. **The synapse.** Level 3 already exists.
 
-**Guided tours** are scripted sequences of camera moves, highlights and captions. Later they'll get **voice-over in Logan's own voice** as short clips per step, with captions always on.
+**Guided tours** are scripted sequences of camera moves, highlights and captions. If audio is added, it will be an **AI voice**, not Logan's (Logan, 29 Dec 2026), as short clips per step, with captions always on. Scripts: `docs/tour-scripts.md`.
 
 A likely Module 2 is "How psychedelics work in the brain": serotonin, 5-HT2A, the default mode network. That's Logan's niche and what makes this different from generic neuroscience tools.
 

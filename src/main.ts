@@ -23,6 +23,7 @@ import { buildNeuron, SOMA, NUC_POS, NUC_R, HILL, MS, ME, BOUTON_R } from './sce
 import { THEMES, BG_FRAG, FINAL, NEURON_VERT, NEURON_FRAG, sprite, type Theme } from './scene/look';
 import { buildMembrane, MEMBRANE_STYLES, AX_U } from './ap/membrane';
 import { initAP, enterAP, exitAP, renderAP, apClick, apChange, updateAP, ap } from './ap/lesson';
+import { buildHome, destOf, type Dest } from './home';
 import './sources-ui';
 
 // No colour management: colours in the shaders are used exactly as written.
@@ -267,6 +268,21 @@ try {
   fin = new ShaderPass(FINAL); composer.addPass(fin);
 } catch { composer = null; fin = null; }
 
+/* ---------- home screen (home.ts): shown first, unless the link points somewhere or carries a sign-in ---------- */
+const bootDest = destOf(location.hash);
+let atHome = !bootDest && !/access_token|error/.test(location.hash);
+const home = buildHome(d => { history.pushState(null, '', '#' + d); leaveHome(d); }, () => {
+  history.pushState(null, '', '#quiz'); leaveHome('quiz');
+  if (!account.user) { handleAccountClick('open-signin'); panel.querySelector('.acct-card')?.scrollIntoView({ block: 'nearest' }); }
+});
+document.body.appendChild(home.el);
+/** The canvas lives inside the home page while it's up, so the neuron scrolls with it. */
+function showHome(on: boolean) {
+  atHome = on; document.body.classList.toggle('home', on); home.el.inert = !on;
+  if (on) { home.el.scrollTop = 0; home.el.prepend(canvas); } else document.body.prepend(canvas);
+}
+showHome(atHome);
+
 /* ---------- themes (on trial: a small switcher picks one of four) ---------- */
 const THEME_KEY = 'nexula.theme';
 let theme: Theme = THEMES.find(t => t.id === localStorage.getItem(THEME_KEY)) ?? THEMES[0];
@@ -300,6 +316,7 @@ function applyTheme(t: Theme) {
   const root = document.documentElement.style;
   root.setProperty('--paper', t.paper); root.setProperty('--accent', t.head);
   root.setProperty('--ink-3d', `rgb(${t.ink.map(x => Math.round(x * 255)).join(',')})`);
+  home.setTheme(t.id, t.trail);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.paper);
   themesEl.querySelectorAll<HTMLElement>('button').forEach(b => b.classList.toggle('on', b.dataset.theme === t.id));
   $('themeName').textContent = t.name;
@@ -336,26 +353,36 @@ function computeOverview() {
   const box = new THREE.Box3(), size = new V3(), c = new V3();
   for (const id of L1) for (const m of P[id].meshes) box.expandByObject(m);
   box.getSize(size); box.getCenter(c);
-  ov.target.copy(c); ov.dist = distFor(size.x / 2, size.y / 2) * .92 + size.z * .25;
+  ov.target.copy(c); ov.dist = distFor(size.x / 2, size.y / 2) * (atHome ? 1.04 : .92) + size.z * .25;
   neuron.rotation.x = rx; world.updateMatrixWorld(true);
 }
 function snapOverview() { camera.position.copy(ov.target).addScaledVector(ov.dir, ov.dist); controls.target.copy(ov.target); controls.update(); }
-function resize() {
+/** Shift the projection so the model centres in the area not covered by the panel (or the home headline). */
+function project(rx: number, ry: number, top: number) {
+  const w = window.innerWidth, h = window.innerHeight, c = (top + h - ry) / 2; let y0: number, F: number;
+  if (c <= h / 2) { y0 = h - 2 * c; F = h + y0; } else { y0 = 0; F = 2 * c; }
+  Object.assign(proj, { rx, ry, top });
+  camera.aspect = (w + rx) / F; camera.setViewOffset(w + rx, F, rx, y0, w, h); camera.updateProjectionMatrix();
+  return { F, Fw: w + rx };
+}
+const proj = { rx: 0, ry: 0, top: 0 };
+/** Eases the projection between the home screen's framing and the app's. */
+let slide: { from: typeof proj; s: number } | null = null;
+/** Re-measure everything. `move` false leaves the camera where it is, for the caller to fly. */
+function resize(_e?: Event | null, move = true) {
   const w = window.innerWidth, h = window.innerHeight, wide = w >= 820 && w > h;
   if (!w || !h) return;
   layout.rx = wide ? 392 : 0; layout.ry = wide ? 0 : Math.round(h * .42); layout.top = wide ? 40 : 96;
+  if (atHome) { layout.rx = 0; layout.ry = 14; layout.top = Math.min(home.copyBottom(), h * .7); }
   const portrait = h > w;
   // portrait: the neuron runs diagonally down the screen; landscape: left to right
   if (portrait !== layout.portrait) { layout.portrait = portrait; world.rotation.z = portrait ? -Math.PI / 2 + .42 : 0; }
   renderer.setSize(w, h, false); if (composer) composer.setSize(w, h);
   const pr = renderer.getPixelRatio(); (bgMat.uniforms.uRes.value as THREE.Vector2).set(w * pr, h * pr);
-  // Shift the projection so the model centres in the area not covered by the panel.
-  const c = (layout.top + h - layout.ry) / 2; let y0: number, F: number;
-  if (c <= h / 2) { y0 = h - 2 * c; F = h + y0; } else { y0 = 0; F = 2 * c; }
-  layout.F = F; layout.Fw = w + layout.rx; camera.aspect = layout.Fw / F; camera.setViewOffset(layout.Fw, F, layout.rx, y0, w, h);
-  camera.updateProjectionMatrix(); computeOverview();
+  slide = null; Object.assign(layout, project(layout.rx, layout.ry, layout.top)); computeOverview();
   SYN.setScale(SYN_K, distFor(1.5 * SYN_K, 1.35 * SYN_K) * 1.2);
   membrane.resize({ w, h, right: layout.rx, top: layout.top + (wide ? 40 : 14), bottom: h - layout.ry - (wide ? 16 : 8) });
+  if (!move) return;
   if (state.mode === 'explore' && ap.active) startDive(0);
   else if (state.mode === 'explore' && !state.selected) { if (state.level > 1) goLevel(.01); else snapOverview(); }
   else if (state.mode === 'explore' && state.selected) focusPart(state.selected, .01);
@@ -614,6 +641,7 @@ function render() {
   setLevelChip();
 }
 function setLevelChip() {
+  syncHash();
   if (state.mode === 'recall') { $('levelChip').textContent = recallLevelName(); return; }
   if (state.mode === 'explore' && ap.active) { $('levelChip').textContent = 'Lesson 2 · Action potential'; return; }
   $('levelChip').textContent = state.mode === 'quiz' ? (state.quiz && state.quiz.i < state.quiz.qs.length ? 'Quiz · ' + LEVEL_NAME[state.quiz.qs[state.quiz.i].lv].replace(/^Level \d · /, '') : 'Quiz') : LEVEL_NAME[state.level];
@@ -697,7 +725,31 @@ window.addEventListener('keydown', e => {
   if (!recallActive()) return;
   e.preventDefault(); recallKey(k);
 });
-initAccount(refreshQuizPanel);
+/* ---------- moving between home and the app ---------- */
+/** Keep the address in step with the screen, so refresh, back and shared links land in the right place. */
+function syncHash() {
+  if (atHome || /access_token|error/.test(location.hash)) return;
+  const d: Dest = state.mode !== 'explore' ? state.mode : ap.active ? 'action-potential' : state.level === 3 ? 'synapse' : state.level === 2 ? 'cell' : 'explore';
+  if (location.hash !== '#' + d) history.replaceState(null, '', '#' + d);
+}
+function openDest(d: Dest) {
+  if (d === 'quiz' || d === 'recall') { setMode(d); return; }
+  if (state.mode !== 'explore' || ap.active) setMode('explore');
+  if (d === 'cell') enterInside(); else if (d === 'synapse') enterSynapse(); else if (d === 'action-potential') enterLesson(); else setLevel(1);
+}
+function swapHome(on: boolean) { const from = { ...proj }; stopAllFire(); showHome(on); resize(null, false); project(from.rx, from.ry, from.top); slide = { from, s: performance.now() }; }
+function leaveHome(d: Dest) { swapHome(false); state.lastInput = performance.now(); openDest(d); }
+function goHome() {
+  atHome = true;   // first, so the reset below leaves the home address alone
+  openDest('explore'); state.synAdded = false; swapHome(true); goOverview(); homeFire = performance.now() + 3500;
+}
+let homeFire = performance.now() + 2500;   // when the neuron on the home screen next fires by itself
+$('logo').addEventListener('click', () => { history.pushState(null, '', location.pathname + location.search); goHome(); });
+window.addEventListener('popstate', () => { const d = destOf(location.hash); if (!d) { if (!atHome) goHome(); } else if (atHome) leaveHome(d); else openDest(d); });
+const refreshAccount = () => { home.setAccount(account.available, !!account.user); refreshQuizPanel(); };
+home.setAccount(account.available, false);
+void document.fonts.ready.then(() => { if (atHome) resize(); });
+initAccount(refreshAccount);
 onProgressChange(refreshQuizPanel);
 window.addEventListener('online', () => { void sync(); });
 
@@ -947,7 +999,7 @@ function updateSynapse(time: number) {
 
 /* ---------- loop ---------- */
 let last = performance.now();
-const scr = new THREE.Vector2();
+const scr = new THREE.Vector2(), stillMotion = matchMedia('(prefers-reduced-motion:reduce)');
 function toPx(v: V3, out: THREE.Vector2) {
   const pr = renderer.getPixelRatio(); v.project(camera);
   out.set((v.x + 1) / 2 * window.innerWidth * pr, (v.y + 1) / 2 * window.innerHeight * pr);
@@ -956,7 +1008,12 @@ function loop() {
   requestAnimationFrame(loop);
   const now = performance.now(), dt = Math.min(.05, (now - last) / 1000), time = now / 1000; last = now;
   updateDive(now);
-  controls.enabled = !ap.active;
+  controls.enabled = !ap.active && !atHome;
+  if (slide) {
+    const k = EASE(Math.min(1, (now - slide.s) / 1600)), f = slide.from, m = (a: number, b: number) => a + (b - a) * k;
+    project(m(f.rx, layout.rx), m(f.ry, layout.ry), m(f.top, layout.top)); if (k >= 1) slide = null;
+  }
+  if (atHome && !fire && now > homeFire && !document.hidden && !stillMotion.matches) { homeFire = now + 9000; fire = { s: now, stage: -1, nodeHit: 0, hill: false, nt: false, rate: 1 }; }
   if (tween) {
     const k = EASE(Math.min(1, (now - tween.s) / tween.d));
     camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.t0, tween.t1, k);
@@ -979,6 +1036,7 @@ function loop() {
   applyLooks(dt, time);
   updateSynapse(time);
   if (!window.innerWidth || !window.innerHeight) return; // hidden / zero-size viewport
+  if (atHome && home.el.scrollTop > window.innerHeight) return; // scrolled past the neuron
   if (composer) {
     // the background stays quiet along the neuron (cell body → axon end), and its rings centre on the cell body
     world.updateMatrixWorld();
@@ -992,7 +1050,7 @@ function loop() {
   } else renderer.render(scene, camera);
 }
 window.addEventListener('resize', resize);
-resize(); snapOverview(); render(); loop();
+resize(); snapOverview(); render(); if (bootDest) openDest(bootDest); loop();
 const ld = $('loading'); setTimeout(() => { ld.style.opacity = '0'; setTimeout(() => ld.remove(), 700); }, 150);
 
 // Debug / test hook.

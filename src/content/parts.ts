@@ -1,8 +1,8 @@
 /**
  * All learning content for Module 1. Pure data: no rendering code here.
  *
- * REVIEW: every `desc`, `short` and `fact` was written by Claude and has not
- * been reviewed by an expert yet. Get them checked before public launch.
+ * Checked against sources on 29 Dec 2026: see docs/research/part-panels-sources.md.
+ * REVIEW: not read by an expert yet. Get that done before public launch.
  */
 
 export type Level = 1 | 2 | 3;
@@ -37,27 +37,27 @@ export const PARTS: PartContent[] = [
   {id:'dendrites',name:'Dendrites',find:'Find the dendrites',color:'#8b6bff',size:3.2,
    desc:'Branching extensions that collect incoming signals from other neurons. Their tree-like shape gives the neuron a huge surface area for connections.',
    short:'They receive signals from other neurons.',
-   fact:'A single cortical neuron can receive inputs from thousands of other neurons, mostly onto tiny bumps on its dendrites called dendritic spines.'},
+   fact:'A single cortical neuron can have thousands of synapses, many of them on tiny bumps on its dendrites called dendritic spines.'},
   {id:'spines',name:'Dendritic spines',find:'Find the dendritic spines',color:'#b07cff',size:.28,
    desc:'Tiny protrusions along the dendrites. Each one usually receives a single excitatory synapse, and its shape (thin, stubby or mushroom) affects how strongly that input is felt.',
    short:'They’re small bumps on the dendrites where most excitatory synapses land.',
-   fact:'Spines can grow, shrink and appear within hours as you learn. They’re one of the physical traces of memory, and a single neuron can carry thousands of them.'},
+   fact:'In mice learning a new movement, new spines appeared within an hour. Changes like this are thought to be one way the brain stores memories.'},
   {id:'soma',name:'Cell body (soma)',find:'Find the cell body',color:'#4cc9f0',size:1.0,
    desc:'The neuron’s main body. It keeps the cell alive and adds up the excitatory and inhibitory signals arriving from the dendrites.',
    short:'It keeps the cell alive and adds up incoming signals.',
-   fact:'“Soma” is Greek for “body”. Neuron cell bodies make up much of the brain’s grey matter.'},
+   fact:'“Soma” is Greek for “body”. Most neuron cell bodies sit in the brain’s grey matter, packed among a dense tangle of dendrites, axons and support cells.'},
   {id:'nucleus',name:'Nucleus',find:'Find the nucleus',color:'#ff4fa3',size:.55,
    desc:'The cell’s control room. It holds the neuron’s DNA and decides which proteins get made, including the receptors and ion channels the neuron needs to signal.',
    short:'It holds the DNA and controls which proteins are made.',
    fact:'Most neurons stop dividing once they mature, so many of the neurons in your brain are about as old as you are.'},
   {id:'hillock',name:'Axon hillock',find:'Find the axon hillock',color:'#ffd166',size:.7,
-   desc:'The cone-shaped region where the cell body narrows into the axon. If the summed signals push the membrane past threshold (about −55 mV), an action potential is triggered here.',
-   short:'It’s the trigger zone where the action potential starts.',
-   fact:'Strictly, the spike usually begins in the axon initial segment just past the hillock, a stretch packed with sodium channels.'},
+   desc:'The cone-shaped region where the cell body narrows into the axon. If the summed signals push the membrane past threshold (often around −55 mV), an action potential starts just past this point.',
+   short:'It’s where the axon begins. The action potential starts just past it.',
+   fact:'The spot where the spike usually starts is called the axon initial segment. It’s packed with sodium channels, which makes it the easiest place to set one off.'},
   {id:'axon',name:'Axon',find:'Find the axon',color:'#3ff0c4',size:5.2,nofind:true,
    desc:'A long, thin cable that carries the action potential away from the cell body towards other cells. Most neurons have a single axon, which can branch at its end.',
    short:'It carries the signal away from the cell body.',
-   fact:'Some axons running from your spinal cord down to your foot are around a metre long.'},
+   fact:'The longest axons run from the base of your spine to your big toe, up to about a metre (three feet).'},
   {id:'myelin',name:'Myelin sheath',find:'Find the myelin sheath',color:'#c9d6ff',size:1.0,
    desc:'A fatty, insulating wrap around the axon. It’s made by oligodendrocytes in the brain and spinal cord and by Schwann cells in the rest of the body, and it makes signals travel much faster.',
    short:'It insulates the axon so signals travel faster.',
@@ -69,10 +69,10 @@ export const PARTS: PartContent[] = [
   {id:'terminals',name:'Axon terminals',find:'Find the axon terminals',color:'#ff6b9a',size:1.1,
    desc:'The branched endings of the axon. When an action potential arrives, they release chemical messengers called neurotransmitters onto the next cell.',
    short:'They release neurotransmitters to pass the signal on.',
-   fact:'The terminal never actually touches the next cell. They’re separated by the synaptic cleft, a gap of roughly 20–40 nanometres.'},
+   fact:'The terminal never actually touches the next cell. They’re separated by the synaptic cleft, a gap of only about 20 nanometres.'},
   {id:'nucleolus',name:'Nucleolus',find:'Find the nucleolus',color:'#c77dff',size:.21,level:2,
-   desc:'A dense region inside the nucleus where ribosomes are assembled. Neurons make a lot of protein, so their nucleoli are usually large and easy to spot.',
-   short:'It’s where ribosomes are made.',
+   desc:'A dense region inside the nucleus where the two halves of each ribosome are built. Neurons make a lot of protein, so their nucleoli are usually large and easy to spot.',
+   short:'It’s where the parts of ribosomes are made.',
    fact:'The nucleolus has no membrane around it. It’s a cluster of RNA and protein that forms around the genes for ribosomal RNA.'},
   {id:'nissl',name:'Nissl bodies',find:'Find the Nissl bodies',color:'#2fd27a',size:.28,level:2,
    desc:'Stacks of rough endoplasmic reticulum studded with ribosomes. They’re the neuron’s protein factories, making the enzymes, receptors and channels it needs.',
@@ -81,11 +81,11 @@ export const PARTS: PartContent[] = [
   {id:'golgi',name:'Golgi apparatus',find:'Find the Golgi apparatus',color:'#ffb84d',size:.28,level:2,
    desc:'A stack of flattened membrane sacs that sorts, modifies and packages proteins from the Nissl bodies, then ships them to where they’re needed, such as the axon terminals.',
    short:'It packages and ships proteins.',
-   fact:'Camillo Golgi first described it in 1898, in nerve cells. He shared the 1906 Nobel Prize with Santiago Ramón y Cajal.'},
+   fact:'Camillo Golgi first described it in 1898, in nerve cells. He shared the 1906 Nobel Prize with Santiago Ramón y Cajal for their work on the structure of the nervous system.'},
   {id:'mitochondria',name:'Mitochondria',find:'Find a mitochondrion',color:'#ff6a3d',size:.23,level:2,
-   desc:'The cell’s power plants, turning glucose and oxygen into ATP. Neurons burn through energy restoring their ion balance after every signal.',
+   desc:'The cell’s power plants. They use oxygen to turn fuel, mostly from glucose, into ATP. Neurons burn through energy restoring their ion balance after every signal.',
    short:'They make energy (ATP) for the cell.',
-   fact:'Your brain is about 2% of your body weight but uses roughly 20% of its energy. Mitochondria are shipped down the axon and cluster at the terminals, where demand is highest.'},
+   fact:'Your brain is about 2% of your body weight but uses roughly 20% of its energy. Mitochondria are shipped down the axon and cluster at the terminals, where demand is high.'},
   {id:'partner',name:'Next neuron',color:'#5aa9ff',size:1,decor:true},
   {id:'pre',name:'Presynaptic terminal',find:'Find the presynaptic terminal',color:'#ff6b9a',size:.088,level:3,
    desc:'The swollen end of the axon (a terminal bouton) where the signal leaves the neuron. It’s packed with vesicles of neurotransmitter and the machinery to release them.',
@@ -102,7 +102,7 @@ export const PARTS: PartContent[] = [
   {id:'cleft',name:'Synaptic cleft',find:'Find the synaptic cleft',color:'#7fe9ff',size:.051,level:3,
    desc:'The narrow gap between the two neurons. Neurotransmitter has to drift across it to deliver the message.',
    short:'It’s the gap the neurotransmitter crosses.',
-   fact:'It’s only about 20–40 nanometres wide, so the crossing takes a tiny fraction of a millisecond.'},
+   fact:'It’s only about 20 nanometres wide, so the crossing takes a tiny fraction of a millisecond.'},
   {id:'nt',name:'Neurotransmitters',find:'Find the neurotransmitters',color:'#fff07a',size:.033,level:3,nofind:true,
    desc:'The chemical messengers, such as glutamate, GABA, dopamine and serotonin. Released into the cleft, they drift across and bind to receptors on the next cell.',
    short:'They’re the chemical messengers that carry the signal across.',
@@ -116,7 +116,7 @@ export const PARTS: PartContent[] = [
    short:'It’s the receiving side, on the next neuron.',
    fact:'Under an electron microscope it shows up as a dark band called the postsynaptic density, packed with hundreds of different proteins.'},
   {id:'reuptake',name:'Reuptake transporters',find:'Find a reuptake transporter',color:'#3ee08f',size:.037,level:3,
-   desc:'Pumps on the terminal that pull neurotransmitter back out of the cleft. This ends the signal and recycles the molecules for reuse.',
+   desc:'Pumps that pull neurotransmitter back out of the cleft. They sit on the terminal, as shown here, and on nearby support cells called glia. Clearing the cleft helps end the signal, and much of what’s collected gets recycled.',
    short:'They clear neurotransmitter from the cleft so it can be reused.',
    fact:'SSRI antidepressants work by blocking the serotonin transporter, so serotonin lingers in the cleft for longer.'},
 ];
@@ -141,7 +141,7 @@ export const ACCEPT: Partial<Record<PartId, PartId[]>> = {soma:['nucleus'],dendr
 export const FIRE_STAGES: [number, string][] = [
   [0,'1 · Signals arrive at the dendrites'],
   [1.0,'2 · The cell body adds them up'],
-  [1.3,'3 · Threshold reached at the hillock: it fires!'],
+  [1.3,'3 · Threshold reached just past the hillock: it fires!'],
   [1.75,'4 · The signal jumps from node to node'],
   [2.95,'5 · Terminals release neurotransmitters'],
 ];
@@ -159,7 +159,7 @@ export const SYN_STAGES: [number, string][] = [
 /**
  * Recall mode: what you type for each part, other spellings that also count, and a short clue
  * (used as the round 2 hint and in feedback). Answers use only a–z and spaces.
- * REVIEW: clues are unreviewed, like the rest of this file.
+ * REVIEW: checked with the rest of this file on 29 Dec 2026, but not by an expert.
  */
 export interface RecallInfo { answer: string; also?: string[]; clue: string }
 export const RECALL: Partial<Record<PartId, RecallInfo>> = {
@@ -167,12 +167,12 @@ export const RECALL: Partial<Record<PartId, RecallInfo>> = {
   spines: { answer: 'dendritic spines', also: ['spines', 'spine', 'dendritic spine'], clue: 'tiny bumps on the dendrites where synapses land' },
   soma: { answer: 'cell body', also: ['soma', 'cell bodies'], clue: 'the round centre of the cell, where signals add up' },
   nucleus: { answer: 'nucleus', clue: 'the control centre that holds the DNA' },
-  hillock: { answer: 'axon hillock', also: ['hillock'], clue: 'the cone where the axon leaves the cell body: the trigger zone' },
+  hillock: { answer: 'axon hillock', also: ['hillock'], clue: 'the cone where the cell body narrows into the axon' },
   axon: { answer: 'axon', clue: 'the long cable that carries the signal away' },
   myelin: { answer: 'myelin sheath', also: ['myelin', 'myelin sheaths'], clue: 'the fatty wrapping that speeds the signal up' },
   nodes: { answer: 'nodes of ranvier', also: ['node of ranvier', 'nodes', 'ranvier nodes'], clue: 'the bare gaps in the myelin where the signal jumps' },
   terminals: { answer: 'axon terminals', also: ['axon terminal', 'terminals', 'terminal', 'terminal boutons', 'boutons', 'synaptic terminals'], clue: 'the branch ends that release neurotransmitter' },
-  nucleolus: { answer: 'nucleolus', clue: 'the dense spot inside the nucleus that makes ribosomes' },
+  nucleolus: { answer: 'nucleolus', clue: 'the dense spot inside the nucleus that makes ribosome parts' },
   nissl: { answer: 'nissl bodies', also: ['nissl body', 'nissl', 'nissl substance'], clue: 'stacks of rough ER that make proteins' },
   golgi: { answer: 'golgi apparatus', also: ['golgi', 'golgi body', 'golgi complex'], clue: 'stacked sacs that package and ship proteins' },
   mitochondria: { answer: 'mitochondria', also: ['mitochondrion'], clue: 'the power stations that make ATP' },
